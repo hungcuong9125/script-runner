@@ -24,6 +24,8 @@ class LogStore: ObservableObject {
     private let maxEntries = 1000
     private let logFilePath: String?
     private var fileHandle: FileHandle?
+    private let fileQueue = DispatchQueue(label: "com.scriptrunner.logstore.file", qos: .utility)
+    private var setupFailed = false
 
     init(logFilePath: String? = nil) {
         self.logFilePath = logFilePath
@@ -41,29 +43,44 @@ class LogStore: ObservableObject {
         }
         fileHandle = FileHandle(forWritingAtPath: path)
         fileHandle?.seekToEndOfFile()
+        setupFailed = (fileHandle == nil)
     }
 
     func append(_ message: String, isError: Bool = false) {
+        let lines = message.components(separatedBy: .newlines)
+        let entriesToAdd: [(String, Bool)] = lines.compactMap { line in
+            line.isEmpty ? nil : (line, isError)
+        }
+        guard !entriesToAdd.isEmpty else { return }
+
         DispatchQueue.main.async { [weak self] in
             guard let self = self else { return }
-
-            let lines = message.components(separatedBy: .newlines)
-            for line in lines where !line.isEmpty {
-                let entry = LogEntry(message: line, isError: isError)
-                self.entries.append(entry)
-
-                // Write to log file
-                if let fileHandle = self.fileHandle {
-                    let timestamp = entry.formattedTimestamp
-                    let logLine = "[\(timestamp)] \(line)\n"
-                    if let data = logLine.data(using: .utf8) {
-                        fileHandle.write(data)
-                    }
-                }
+            for (line, isErr) in entriesToAdd {
+                self.entries.append(LogEntry(message: line, isError: isErr))
             }
-
             if self.entries.count > self.maxEntries {
                 self.entries.removeFirst(self.entries.count - self.maxEntries)
+            }
+        }
+
+        fileQueue.async { [weak self] in
+            guard let self = self else { return }
+            if let path = self.logFilePath, self.fileHandle == nil, !self.setupFailed {
+                self.setupLogFile(at: path)
+            }
+            if let path = self.logFilePath, self.fileHandle == nil, self.setupFailed {
+                if !FileManager.default.fileExists(atPath: path) {
+                    self.setupFailed = false
+                    self.setupLogFile(at: path)
+                }
+            }
+            guard let fileHandle = self.fileHandle else { return }
+            for (line, _) in entriesToAdd {
+                let timestamp = DateFormatter.scriptRunnerTime.string(from: Date())
+                let logLine = "[\(timestamp)] \(line)\n"
+                if let data = logLine.data(using: .utf8) {
+                    fileHandle.write(data)
+                }
             }
         }
     }
@@ -71,9 +88,16 @@ class LogStore: ObservableObject {
     func clear() {
         DispatchQueue.main.async { [weak self] in
             self?.entries.removeAll()
-            // Truncate log file
-            self?.fileHandle?.seek(toFileOffset: 0)
-            self?.fileHandle?.truncateFile(atOffset: 0)
+        }
+        fileQueue.async { [weak self] in
+            guard let self = self else { return }
+            if let path = self.logFilePath, !FileManager.default.fileExists(atPath: path) {
+                self.fileHandle = nil
+                self.setupFailed = false
+                self.setupLogFile(at: path)
+            }
+            self.fileHandle?.seek(toFileOffset: 0)
+            self.fileHandle?.truncateFile(atOffset: 0)
         }
     }
 

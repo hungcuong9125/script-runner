@@ -2,23 +2,23 @@ import AppKit
 import UserNotifications
 
 class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
-    
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
         configureNotifications()
         showMainWindowOnLaunch()
         startAutoStartScripts()
     }
-    
+
     func applicationWillTerminate(_ notification: Notification) {
         ScriptManager.shared.stopAllScripts()
     }
-    
+
     private func configureNotifications() {
         let center = UNUserNotificationCenter.current()
         center.delegate = self
     }
-    
+
     private func showMainWindowOnLaunch() {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
             WindowManager.shared.openMainWindow(
@@ -33,7 +33,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
             ScriptManager.shared.startAutoStartScripts()
         }
     }
-    
+
     func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification,

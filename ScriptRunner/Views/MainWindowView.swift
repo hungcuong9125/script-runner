@@ -5,7 +5,7 @@ enum MainTab: String, CaseIterable {
     case scripts = "Scripts"
     case logs = "Logs"
     case settings = "Settings"
-    
+
     var icon: String {
         switch self {
         case .scripts: return "list.bullet.rectangle"
@@ -21,31 +21,31 @@ struct MainWindowView: View {
     @State private var isAddingScript = false
     @State private var selectedScriptId: UUID?
     @State private var selectedScriptForLog: Script?
-    
+
     let initialTab: MainTab
     let initialAction: MainWindowAction
-    
+
     init(initialTab: MainTab = .scripts, initialAction: MainWindowAction = .none) {
         self.initialTab = initialTab
         self.initialAction = initialAction
         _selectedTab = State(initialValue: initialTab)
-        
+
         if case .addScript = initialAction {
             _isAddingScript = State(initialValue: true)
         }
     }
-    
+
     private var selectedScript: Script? {
         guard let id = selectedScriptId else { return nil }
         return scriptManager.scripts.first { $0.id == id }
     }
-    
+
     var body: some View {
         VStack(spacing: 0) {
             tabHeader
-            
+
             Divider()
-            
+
             tabContent
         }
         .frame(minWidth: 1000, minHeight: 650)
@@ -74,11 +74,11 @@ struct MainWindowView: View {
             }
         }
     }
-    
+
     private var tabHeader: some View {
         HStack {
             Spacer()
-            
+
             HStack(spacing: 8) {
                 ForEach(MainTab.allCases, id: \.self) { tab in
                     TabButton(
@@ -88,13 +88,13 @@ struct MainWindowView: View {
                     )
                 }
             }
-            
+
             Spacer()
         }
         .padding(.vertical, 12)
         .background(Color.white)
     }
-    
+
     private var tabContent: some View {
         ZStack {
             ScriptsTabView(
@@ -107,17 +107,17 @@ struct MainWindowView: View {
             )
             .opacity(selectedTab == .scripts ? 1 : 0)
             .allowsHitTesting(selectedTab == .scripts)
-            
+
             LogsTabView(selectedScript: $selectedScriptForLog)
                 .opacity(selectedTab == .logs ? 1 : 0)
                 .allowsHitTesting(selectedTab == .logs)
-            
+
             SettingsTabView()
                 .opacity(selectedTab == .settings ? 1 : 0)
                 .allowsHitTesting(selectedTab == .settings)
         }
     }
-    
+
     private func handleInitialAction() {
         switch initialAction {
         case .addScript:
@@ -139,9 +139,9 @@ struct TabButton: View {
     let tab: MainTab
     let isSelected: Bool
     let action: () -> Void
-    
+
     @State private var isHovering = false
-    
+
     var body: some View {
         Button(action: action) {
             HStack(spacing: 6) {
@@ -169,7 +169,7 @@ struct TabButton: View {
         .animation(.easeInOut(duration: 0.15), value: isSelected)
         .animation(.easeInOut(duration: 0.1), value: isHovering)
     }
-    
+
     private var backgroundStyle: Color {
         if isSelected {
             return Color.accentColor.opacity(0.15)
@@ -179,7 +179,7 @@ struct TabButton: View {
             return Color.gray.opacity(0.05)
         }
     }
-    
+
     private var foregroundStyle: Color {
         isSelected ? .accentColor : .secondary
     }
@@ -209,7 +209,7 @@ struct ScriptsTabView: View {
 
     private let minListWidth: CGFloat = 300
     private let minDetailWidth: CGFloat = 350
-    
+
     private var selectedScript: Script? {
         guard let id = selectedScriptId else { return nil }
         return scriptManager.scripts.first { $0.id == id }
@@ -219,7 +219,7 @@ struct ScriptsTabView: View {
         guard let id = selectedScriptId else { return nil }
         return scriptManager.scripts.firstIndex { $0.id == id }
     }
-    
+
     var body: some View {
         HSplitView {
             scriptListView
@@ -246,7 +246,7 @@ struct ScriptsTabView: View {
             }
         }
     }
-    
+
     private var scriptListView: some View {
         VStack(spacing: 0) {
             HStack {
@@ -258,9 +258,9 @@ struct ScriptsTabView: View {
                     .foregroundColor(.secondary)
             }
             .padding()
-            
+
             Divider()
-            
+
             if scriptManager.scripts.isEmpty {
                 emptyStateView
             } else {
@@ -286,11 +286,11 @@ struct ScriptsTabView: View {
                 }
                 .listStyle(.inset)
             }
-            
+
             Divider()
-            
+
             HStack {
-                Button(action: { 
+                Button(action: {
                     isAddingScript = true
                     selectedScriptId = nil
                 }) {
@@ -298,15 +298,15 @@ struct ScriptsTabView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .pointingHandCursor()
-                
+
                 Spacer()
-                
+
                 Button("Start All") {
                     scriptManager.startAllScripts()
                 }
                 .disabled(scriptManager.scripts.isEmpty)
                 .pointingHandCursor()
-                
+
                 Button("Stop All") {
                     scriptManager.stopAllScripts()
                 }
@@ -317,7 +317,7 @@ struct ScriptsTabView: View {
             .padding()
         }
     }
-    
+
     private var emptyStateView: some View {
         VStack(spacing: 12) {
             Spacer()
@@ -334,7 +334,7 @@ struct ScriptsTabView: View {
         }
         .frame(maxWidth: .infinity)
     }
-    
+
     @ViewBuilder
     private var scriptDetailView: some View {
         if isAddingScript {
@@ -403,7 +403,7 @@ struct ScriptsTabView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
-    
+
     private func deleteScripts(at offsets: IndexSet) {
         for index in offsets {
             let script = scriptManager.scripts[index]
@@ -428,28 +428,28 @@ struct ScriptListRow: View {
             Image(systemName: status.icon)
                 .font(.caption)
                 .foregroundColor(statusColor)
-            
+
             VStack(alignment: .leading, spacing: 2) {
                 HStack {
                     Text(script.name)
                         .fontWeight(.medium)
                         .foregroundColor(primaryTextColor)
-                    
+
                     if script.isAutoStart {
                         Image(systemName: "bolt.fill")
                             .font(.caption2)
                             .foregroundColor(isSelected ? .accentColor : .orange)
                     }
                 }
-                
+
                 Text(script.command)
                     .font(.caption)
                     .foregroundColor(secondaryTextColor)
                     .lineLimit(1)
             }
-            
+
             Spacer()
-            
+
             HStack(spacing: 4) {
                 if status == .running {
                     Button(action: onStop) {
@@ -470,7 +470,7 @@ struct ScriptListRow: View {
                     .help("Start script")
                     .pointingHandCursor()
                 }
-                
+
                 Button(action: onViewLog) {
                     Image(systemName: "doc.text")
                         .font(.caption)
@@ -489,7 +489,7 @@ struct ScriptListRow: View {
         .padding(.vertical, 4)
         .pointingHandCursor()
     }
-    
+
     private var statusColor: Color {
         if isSelected {
             return .accentColor
@@ -535,7 +535,7 @@ struct ScriptDetailView: View {
     let onStop: () -> Void
     let onForceKill: () -> Void
     let onViewLog: () -> Void
-    
+
     @State private var isEditing = false
     @State private var editName: String = ""
     @State private var editCommand: String = ""
@@ -555,21 +555,21 @@ struct ScriptDetailView: View {
         guard let scriptIndex else { return false }
         return scriptIndex < totalScripts - 1
     }
-    
+
     var body: some View {
         VStack(spacing: 0) {
             headerView
-            
+
             Divider()
-            
+
             if isEditing {
                 editFormView
             } else {
                 detailView
             }
-            
+
             Divider()
-            
+
             footerView
         }
         .onAppear {
@@ -580,14 +580,14 @@ struct ScriptDetailView: View {
             resetEditFields()
         }
     }
-    
+
     private var headerView: some View {
         HStack {
             Text(isEditing ? "Edit Script" : "Script Details")
                 .font(.headline)
-            
+
             Spacer()
-            
+
             HStack(spacing: 4) {
                 Image(systemName: status.icon)
                     .foregroundColor(statusColor)
@@ -598,7 +598,7 @@ struct ScriptDetailView: View {
         }
         .padding()
     }
-    
+
     private var detailView: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
@@ -607,7 +607,7 @@ struct ScriptDetailView: View {
                         .font(.title3)
                         .fontWeight(.medium)
                 }
-                
+
                 DetailSection(title: "Command") {
                     HStack(alignment: .top, spacing: 8) {
                         Text(script.command)
@@ -617,11 +617,11 @@ struct ScriptDetailView: View {
                             .background(Color.gray.opacity(0.1))
                             .cornerRadius(6)
                             .textSelection(.enabled)
-                        
+
                         CopyButton(text: script.command, fieldName: "command", copiedField: $copiedField)
                     }
                 }
-                
+
                 DetailSection(title: "Working Directory") {
                     HStack(alignment: .top, spacing: 8) {
                         Text(script.workingDirectory.isEmpty ? "~ (Home)" : script.workingDirectory)
@@ -632,7 +632,7 @@ struct ScriptDetailView: View {
                             .cornerRadius(6)
                             .foregroundColor(script.workingDirectory.isEmpty ? .secondary : .primary)
                             .textSelection(.enabled)
-                        
+
                         CopyButton(
                             text: script.workingDirectory.isEmpty ? "~" : script.workingDirectory,
                             fieldName: "workdir",
@@ -640,7 +640,7 @@ struct ScriptDetailView: View {
                         )
                     }
                 }
-                
+
                 DetailSection(title: "Options") {
                     HStack {
                         Image(systemName: script.isAutoStart ? "checkmark.circle.fill" : "circle")
@@ -648,7 +648,7 @@ struct ScriptDetailView: View {
                         Text("Auto-start when app launches")
                     }
                 }
-                
+
                 if script.hasKillCommand {
                     DetailSection(title: "Force Kill Command") {
                         Text(script.killCommand)
@@ -660,7 +660,7 @@ struct ScriptDetailView: View {
                             .textSelection(.enabled)
                     }
                 }
-                
+
                 DetailSection(title: "Quick Actions") {
                     HStack(spacing: 12) {
                         if status == .running {
@@ -669,7 +669,7 @@ struct ScriptDetailView: View {
                             }
                             .buttonStyle(.bordered)
                             .pointingHandCursor()
-                            
+
                             Button(action: {
                                 scriptManager.restartScript(script)
                             }) {
@@ -684,7 +684,7 @@ struct ScriptDetailView: View {
                             .buttonStyle(.borderedProminent)
                             .pointingHandCursor()
                         }
-                        
+
                         Button(action: onViewLog) {
                             Label("View Logs", systemImage: "doc.text")
                         }
@@ -696,7 +696,7 @@ struct ScriptDetailView: View {
                         }
                         .buttonStyle(.bordered)
                         .pointingHandCursor()
-                        
+
                         if script.hasKillCommand {
                             Button(role: .destructive) {
                                 showForceKillConfirm = true
@@ -740,13 +740,13 @@ struct ScriptDetailView: View {
             Text("This will execute: \(script.killCommand)")
         }
     }
-    
+
     private var editFormView: some View {
         Form {
             Section("Script Name") {
                 FullWidthScriptNameField(placeholder: "Script Name", text: $editName)
             }
-            
+
             Section("Command") {
                 VStack(alignment: .leading, spacing: 8) {
                     AutoGrowingTextInput(placeholder: "Command", text: $editCommand)
@@ -755,15 +755,15 @@ struct ScriptDetailView: View {
                         .foregroundColor(.secondary)
                 }
             }
-            
+
             Section("Directory") {
                 WorkingDirectoryInputRow(text: $editWorkingDirectory, onBrowse: selectDirectory)
             }
-            
+
             Section("Options") {
                 Toggle("Auto-start when app launches", isOn: $editIsAutoStart)
             }
-            
+
             Section {
                 VStack(alignment: .leading, spacing: 8) {
                     AutoGrowingTextInput(placeholder: "Force kill command", text: $editKillCommand)
@@ -795,9 +795,9 @@ struct ScriptDetailView: View {
                 Label("Delete", systemImage: "trash")
             }
             .pointingHandCursor()
-            
+
             Spacer()
-            
+
             if isEditing {
                 Button("Cancel") {
                     isEditing = false
@@ -805,7 +805,7 @@ struct ScriptDetailView: View {
                 }
                 .keyboardShortcut(.escape)
                 .pointingHandCursor()
-                
+
                 Button("Save") {
                     saveChanges()
                 }
@@ -832,7 +832,7 @@ struct ScriptDetailView: View {
             Text("This will stop the script and remove it permanently.")
         }
     }
-    
+
     private var statusColor: Color {
         switch status {
         case .stopped: return .gray
@@ -840,7 +840,7 @@ struct ScriptDetailView: View {
         case .crashed: return .red
         }
     }
-    
+
     private func resetEditFields() {
         editName = script.name
         editCommand = script.command
@@ -848,7 +848,7 @@ struct ScriptDetailView: View {
         editIsAutoStart = script.isAutoStart
         editKillCommand = script.killCommand
     }
-    
+
     private func saveChanges() {
         var updated = script
         updated.name = editName
@@ -859,14 +859,14 @@ struct ScriptDetailView: View {
         onSave(updated)
         isEditing = false
     }
-    
+
     private func selectDirectory() {
         let panel = NSOpenPanel()
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = false
         panel.canCreateDirectories = false
-        
+
         if panel.runModal() == .OK, let url = panel.url {
             editWorkingDirectory = url.path
         }
@@ -876,14 +876,14 @@ struct ScriptDetailView: View {
 struct DetailSection<Content: View>: View {
     let title: String
     @ViewBuilder let content: Content
-    
+
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
                 .font(.caption)
                 .foregroundColor(.secondary)
                 .textCase(.uppercase)
-            
+
             content
         }
     }
@@ -893,11 +893,11 @@ struct CopyButton: View {
     let text: String
     let fieldName: String
     @Binding var copiedField: String?
-    
+
     private var isCopied: Bool {
         copiedField == fieldName
     }
-    
+
     var body: some View {
         Button(action: {
             NSPasteboard.general.clearContents()
@@ -1100,13 +1100,13 @@ struct ScriptFormView: View {
     let mode: ScriptFormMode
     let onSave: (Script) -> Void
     let onCancel: () -> Void
-    
+
     @State private var name: String = ""
     @State private var command: String = ""
     @State private var workingDirectory: String = ""
     @State private var isAutoStart: Bool = false
     @State private var killCommand: String = ""
-    
+
     var body: some View {
         VStack(spacing: 0) {
             HStack {
@@ -1115,14 +1115,14 @@ struct ScriptFormView: View {
                 Spacer()
             }
             .padding()
-            
+
             Divider()
-            
+
             Form {
                 Section("Script Name") {
                     FullWidthScriptNameField(placeholder: "Script Name", text: $name)
                 }
-                
+
                 Section("Command") {
                     VStack(alignment: .leading, spacing: 8) {
                         AutoGrowingTextInput(placeholder: "Command", text: $command)
@@ -1131,16 +1131,15 @@ struct ScriptFormView: View {
                             .foregroundColor(.secondary)
                     }
                 }
-                
+
                 Section("Directory") {
                     WorkingDirectoryInputRow(text: $workingDirectory, onBrowse: selectDirectory)
                 }
 
-                
                 Section("Options") {
                     Toggle("Auto-start when app launches", isOn: $isAutoStart)
                 }
-                
+
                 Section {
                     VStack(alignment: .leading, spacing: 8) {
                         AutoGrowingTextInput(placeholder: "Force kill command", text: $killCommand)
@@ -1164,16 +1163,16 @@ struct ScriptFormView: View {
             .background(Color.white)
 
             Divider()
-            
+
             HStack {
                 Spacer()
-                
+
                 Button("Cancel") {
                     onCancel()
                 }
                 .keyboardShortcut(.escape)
                 .pointingHandCursor()
-                
+
                 Button("Create") {
                     let script = Script(
                         name: name,
@@ -1193,14 +1192,14 @@ struct ScriptFormView: View {
             .padding()
         }
     }
-    
+
     private func selectDirectory() {
         let panel = NSOpenPanel()
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = false
         panel.canCreateDirectories = false
-        
+
         if panel.runModal() == .OK, let url = panel.url {
             workingDirectory = url.path
         }
@@ -1228,13 +1227,12 @@ struct LogsTabView: View {
         return store.entries.filter { $0.message.localizedCaseInsensitiveContains(searchText) }.count
     }
 
-
     var body: some View {
         VStack(spacing: 0) {
             toolbarView
-            
+
             Divider()
-            
+
             Group {
                 if selectedScript == nil {
                     emptyStateView
@@ -1242,7 +1240,7 @@ struct LogsTabView: View {
                     logContentView
                 }
             }
-            
+
             Divider()
 
             footerView
@@ -1268,7 +1266,7 @@ struct LogsTabView: View {
                 }
             }
             .frame(width: 200)
-            
+
             if let script = selectedScript {
                 let status = scriptManager.statuses[script.id] ?? .stopped
                 HStack(spacing: 4) {
@@ -1278,16 +1276,16 @@ struct LogsTabView: View {
                         .foregroundColor(.secondary)
                 }
             }
-            
+
             Spacer()
-            
+
             HStack {
                 Image(systemName: "magnifyingglass")
                     .foregroundColor(.secondary)
                 TextField("Search logs...", text: $searchText)
                     .textFieldStyle(.plain)
                     .frame(width: 150)
-                
+
                 if !searchText.isEmpty {
                     Button(action: { searchText = "" }) {
                         Image(systemName: "xmark.circle.fill")
@@ -1302,10 +1300,10 @@ struct LogsTabView: View {
             .padding(.vertical, 4)
             .background(Color.gray.opacity(0.1))
             .cornerRadius(6)
-            
+
             Toggle("Auto-scroll", isOn: $autoScroll)
                 .toggleStyle(.checkbox)
-            
+
             Button(action: {
                 showClearConfirm = true
             }) {
@@ -1328,7 +1326,7 @@ struct LogsTabView: View {
 
         .padding()
     }
-    
+
     private var emptyStateView: some View {
         VStack(spacing: 12) {
             Spacer()
@@ -1342,7 +1340,7 @@ struct LogsTabView: View {
         }
         .frame(maxWidth: .infinity)
     }
-    
+
     private var logContentView: some View {
         Group {
             if let script = selectedScript, let store = scriptManager.logs[script.id] {
@@ -1352,7 +1350,7 @@ struct LogsTabView: View {
             }
         }
     }
-    
+
     private var footerView: some View {
         HStack {
             Text("\(filteredEntryCount) entries")
@@ -1410,7 +1408,7 @@ struct LogsTabView: View {
         }
         NSWorkspace.shared.selectFile(path, inFileViewerRootedAtPath: "")
     }
-    
+
     private func statusColor(for status: ScriptStatus) -> Color {
         switch status {
         case .stopped: return .gray
@@ -1464,24 +1462,24 @@ struct SettingsTabView: View {
             return "Unknown"
         }
     }
-    
+
     var body: some View {
         Form {
             Section("Statistics") {
                 LabeledContent("Total Scripts") {
                     Text("\(scriptManager.scripts.count)")
                 }
-                
+
                 LabeledContent("Running") {
                     Text("\(scriptManager.runningCount)")
                         .foregroundColor(.green)
                 }
-                
+
                 LabeledContent("Auto-start Scripts") {
                     Text("\(scriptManager.scripts.filter { $0.isAutoStart }.count)")
                 }
             }
-            
+
             Section("Keyboard Shortcuts") {
                 Text("⌘N - Add new script")
                 Text("⌘⇧R - Start all scripts")
@@ -1490,32 +1488,30 @@ struct SettingsTabView: View {
                 Text("⌘W - Close window")
                 Text("⌘Q - Quit app")
             }
-            
+
             Section("Backup & Restore") {
                 HStack {
                     Button("Export Configuration") {
                         exportConfiguration()
                     }
                     .pointingHandCursor()
-                    
+
                     Button("Import Configuration") {
                         importConfiguration()
                     }
                     .pointingHandCursor()
                 }
 
-                
                 Text("Export your scripts to a JSON file for backup or sharing.")
                     .font(.caption)
                     .foregroundColor(.secondary)
             }
-            
+
             Section("About") {
                 LabeledContent("Version") {
                     Text(appVersionText)
                 }
 
-                
                 Text("ScriptRunner - A simple menu bar app to manage and run your scripts in the background.")
                     .font(.caption)
                     .foregroundColor(.secondary)
@@ -1537,14 +1533,14 @@ struct SettingsTabView: View {
         }
 
     }
-    
+
     private func exportConfiguration() {
         guard let data = scriptManager.exportConfiguration() else { return }
-        
+
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.json]
         panel.nameFieldStringValue = "ScriptRunner-config.json"
-        
+
         if panel.runModal() == .OK, let url = panel.url {
             do {
                 try data.write(to: url)
@@ -1555,12 +1551,12 @@ struct SettingsTabView: View {
             }
         }
     }
-    
+
     private func importConfiguration() {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.json]
         panel.allowsMultipleSelection = false
-        
+
         if panel.runModal() == .OK, let url = panel.url {
             do {
                 let data = try Data(contentsOf: url)
@@ -1574,16 +1570,14 @@ struct SettingsTabView: View {
 }
 
 struct SelectableLogView: NSViewRepresentable {
-    private static let timestampPattern = try! NSRegularExpression(pattern: #"^\[?\d{2}:\d{2}:\d{2}\]?\s*"#)
-
     let entries: [LogEntry]
     let autoScroll: Bool
     let searchText: String
-    
+
     func makeCoordinator() -> Coordinator {
         Coordinator()
     }
-    
+
     func makeNSView(context: Context) -> NSScrollView {
         let scrollView = NSScrollView()
         scrollView.hasVerticalScroller = true
@@ -1592,7 +1586,7 @@ struct SelectableLogView: NSViewRepresentable {
         scrollView.drawsBackground = true
         scrollView.backgroundColor = .white
         scrollView.borderType = .noBorder
-        
+
         let textView = NSTextView()
         textView.isEditable = false
         textView.isSelectable = true
@@ -1603,16 +1597,16 @@ struct SelectableLogView: NSViewRepresentable {
         textView.isVerticallyResizable = true
         textView.isHorizontallyResizable = false
         textView.autoresizingMask = [.width]
-        
+
         if let textContainer = textView.textContainer {
             textContainer.widthTracksTextView = true
             textContainer.containerSize = NSSize(width: 0, height: CGFloat.greatestFiniteMagnitude)
         }
-        
+
         scrollView.documentView = textView
         return scrollView
     }
-    
+
     func updateNSView(_ nsView: NSScrollView, context: Context) {
         guard let textView = nsView.documentView as? NSTextView,
               let textStorage = textView.textStorage else { return }
@@ -1641,21 +1635,21 @@ struct SelectableLogView: NSViewRepresentable {
             textStorage.append(appendStr)
             coordinator.lastEntryCount = entries.count
         }
-        
+
         if autoScroll {
             textView.scrollToEndOfDocument(nil)
         }
     }
-    
+
     private func buildAttributedString(from logEntries: [LogEntry]) -> NSAttributedString {
         let result = NSMutableAttributedString()
         let monoFont = NSFont.monospacedSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular)
-        
+
         // Paragraph style with tab stop for timestamp column alignment
         let paragraphStyle = NSMutableParagraphStyle()
         paragraphStyle.tabStops = [NSTextTab(textAlignment: .left, location: 70)]
         paragraphStyle.defaultTabInterval = 70
-        
+
         for (index, entry) in logEntries.enumerated() {
             let timestampAttrs: [NSAttributedString.Key: Any] = [
                 .font: monoFont,
@@ -1666,50 +1660,22 @@ struct SelectableLogView: NSViewRepresentable {
                 .font: monoFont,
                 .foregroundColor: entry.isError ? NSColor.systemRed : NSColor.labelColor
             ]
-            
-            // Add timestamp column
+
             result.append(NSAttributedString(string: entry.formattedTimestamp + "\t", attributes: timestampAttrs))
-            
-            // Strip duplicate [HH:MM:SS] prefix from message if present
-            var messageText = entry.message
-            let nsRange = NSRange(messageText.startIndex..., in: messageText)
-            if let match = Self.timestampPattern.firstMatch(in: messageText, range: nsRange),
-               let range = Range(match.range, in: messageText) {
-                messageText = String(messageText[range.upperBound...])
-            }
-            result.append(NSAttributedString(string: messageText, attributes: messageAttrs))
-            
+            result.append(NSAttributedString(string: entry.message, attributes: messageAttrs))
+
             if index < logEntries.count - 1 {
                 result.append(NSAttributedString(string: "\n"))
             }
         }
-        
+
         return result
     }
-    
+
     final class Coordinator {
         var lastEntryCount: Int = 0
         var firstEntryId: UUID?
         var lastSearchText: String = ""
-    }
-}
-
-struct LogEntryRow: View {
-    let entry: LogEntry
-    
-    var body: some View {
-        HStack(alignment: .top, spacing: 8) {
-            Text(entry.formattedTimestamp)
-                .font(.system(.caption, design: .monospaced))
-                .foregroundColor(.secondary)
-                .frame(width: 60, alignment: .leading)
-            
-            Text(entry.message)
-                .font(.system(.caption, design: .monospaced))
-                .foregroundColor(entry.isError ? .red : .primary)
-                .textSelection(.enabled)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

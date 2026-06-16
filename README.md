@@ -5,7 +5,7 @@ A macOS Menu Bar application to manage and run scripts in the background.
 ![macOS 14+](https://img.shields.io/badge/macOS-14%2B-blue)
 ![Swift 5](https://img.shields.io/badge/Swift-5-orange)
 ![SwiftUI](https://img.shields.io/badge/SwiftUI-blue)
-![Version](https://img.shields.io/badge/version-0.5.5-green)
+![Version](https://img.shields.io/badge/version-0.6.0-green)
 [![Build](https://github.com/hungcuong9125/ScriptRunner/actions/workflows/build.yml/badge.svg)](https://github.com/hungcuong9125/ScriptRunner/actions/workflows/build.yml)
 
 ![ScriptRunner Screenshot](docs/images/screenshot.png)
@@ -144,6 +144,36 @@ ScriptRunner/
     ├── MainWindowView.swift       # Main window with all tabs
     └── MenuBarView.swift          # Menu bar popover UI
 ```
+
+## Recent Changes (v0.6.0)
+
+### Fixed
+
+- Fixed orphaned log files when script names contain spaces or special characters — old log files are now automatically migrated to new paths on launch
+- Fixed handle leak when deleting a running script — ProcessHandle and Pipe objects were permanently retained in memory
+- Fixed double timestamps in log files (`[14:30:00] [14:30:00] Starting:...`) — callers no longer embed timestamps; `LogStore.append()` adds them once
+- Fixed `updateScript()` not refreshing LogStore on rename — log file path now updates when script name changes, with automatic file migration
+- Fixed `clear()` writing to stale file handle after external file deletion
+- Fixed `terminate()` force-kill timer using `[weak self]` which could allow orphan processes if handle was deallocated before 3-second timeout
+- Fixed pipe buffer data loss at process exit — remaining stdout/stderr data is now drained before removing readability handlers
+- Fixed incomplete filename sanitization — `logFilePath()` now replaces `/:\\0?*\"<>| ` instead of only `/` and space
+
+### Changed
+
+- Moved file I/O off main thread — `LogStore.append()` now writes to disk on a dedicated background queue (`com.scriptrunner.logstore.file`), eliminating UI freezes during high-throughput script output
+- Removed double async dispatch in output pipeline — `ShellExecutor` no longer wraps `outputHandler` in `DispatchQueue.main.async` since `LogStore.append()` handles its own dispatch
+- Added write-failure retry logic — if log file creation fails (disk full, permissions), `LogStore` retries on next `append()` instead of silently dropping all future writes
+
+### Refactored
+
+- Removed dead code: `pendingRestarts` dictionary (never populated), `LogEntryRow` struct (never instantiated), `formattedDate()` helper (no longer needed)
+- Removed ~50 verbose/obvious comments throughout codebase
+- Extracted `logStore(for:)` helper to eliminate duplicated fallback pattern in `startScript()` and `forceKillScript()`
+- Extracted `sanitizeFileName()` and `legacyLogFilePath()` static helpers for reuse
+
+### Tests
+
+- Added unit tests (`Tests/LogStoreTests.swift`) covering LogStore append, file creation, single timestamp, multi-line, file recreation, stale handle clear, max entries, filename sanitization, legacy path migration, and ShellExecutor PATH building
 
 ## Recent Changes (v0.5.5)
 

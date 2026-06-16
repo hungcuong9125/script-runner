@@ -4,7 +4,7 @@ import SwiftUI
 struct ScriptRunnerApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     @StateObject private var scriptManager = ScriptManager.shared
-    
+
     var body: some Scene {
         MenuBarExtra {
             MenuBarView()
