@@ -152,22 +152,17 @@ ScriptRunner/
 - Fixed orphaned log files when script names contain spaces or special characters — old log files are now automatically migrated to new paths on launch
 - Fixed handle leak when deleting a running script — ProcessHandle and Pipe objects were permanently retained in memory
 - Fixed double timestamps in log files (`[14:30:00] [14:30:00] Starting:...`) — callers no longer embed timestamps; `LogStore.append()` adds them once
-- Fixed `updateScript()` not refreshing LogStore on rename — log file path now updates when script name changes, with automatic file migration
-- Fixed `clear()` writing to stale file handle after external file deletion
-- Fixed `terminate()` force-kill timer using `[weak self]` which could allow orphan processes if handle was deallocated before 3-second timeout
-- Fixed pipe buffer data loss at process exit — remaining stdout/stderr data is now drained before removing readability handlers
-- Fixed incomplete filename sanitization — `logFilePath()` now replaces `/:\\?*\"<>| ` instead of only `/` and space
-
-### Security
-
-- Fixed `CharacterSet` in `sanitizeFileName()` accidentally replacing the digit `0` instead of the null character — `\\0` in Swift string literal is backslash + digit 0, not U+0000
 - Fixed `updateScript()` migration passing the updated script (new name) to `migrateLogIfNeeded()` instead of the old script — log files are now correctly located and moved on rename
+- Fixed `clear()` not calling `closeFile()` before setting `fileHandle` to nil — prevents dangling file descriptors when the file is externally deleted and recreated
+- Fixed pipe drain ordering in `ShellExecutor` — readability handlers are now nilled before draining buffers, closing a race window where incomplete UTF-8 data could be permanently lost
 - Fixed `LogStore.deinit` race condition with `fileQueue` — uses `DispatchSpecificKey` to detect if already on fileQueue and avoid deadlock from `sync` on same queue
 - Fixed `ProcessHandle.deinit` canceling SIGKILL work item — `deleteScript` could orphan processes that ignore SIGTERM by canceling the force-kill timer before it fires
 - Fixed `forceKillScript` termination handler missing instance guard — could overwrite `.running` status of a subsequent run if kill-command process finishes after a new script starts
 - Fixed `clear()` silent no-op when file exists but handle is nil (e.g., permissions changed) — now attempts to reopen the handle instead of silently doing nothing
-- Fixed `clear()` not calling `closeFile()` before setting `fileHandle` to nil — prevents dangling file descriptors when the file is externally deleted and recreated
-- Fixed pipe drain ordering in `ShellExecutor` — readability handlers are now nilled before draining buffers, closing a race window where incomplete UTF-8 data could be permanently lost
+
+### Security
+
+- Fixed `CharacterSet` in `sanitizeFileName()` accidentally replacing the digit `0` — `\\0` in Swift string literal is backslash + digit 0, not U+0000; digit `0` is now preserved in script names
 - Fixed `ProcessHandle.terminate()` capturing `[self]` in `DispatchWorkItem` — now captures `[process]` to avoid extending `ProcessHandle` lifetime and leaking file descriptors
 - Fixed `DateFormatter` thread safety — `LogStore.append()` now uses a dedicated `fileTime` formatter for background file I/O, isolated from the main-thread `scriptRunnerTime` formatter
 
