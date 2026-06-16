@@ -32,7 +32,7 @@ final class ShellExecutor: CommandExecutor {
         "/opt/homebrew/sbin"
     ]
 
-    private static var userPaths: [String] {
+    private static let userPaths: [String] = {
         let home = realHomeDirectory
         return [
             "\(home)/.local/bin",
@@ -41,17 +41,27 @@ final class ShellExecutor: CommandExecutor {
             "\(home)/.nvm/versions/node/*/bin",
             "/Library/Frameworks/Python.framework/Versions/Current/bin"
         ]
-    }
+    }()
 
-    static var realHomeDirectory: String {
+    static let realHomeDirectory: String = {
         let home = NSHomeDirectory()
         if home.contains("/Library/Containers/") {
             return home.components(separatedBy: "/Library/Containers/").first ?? home
         }
         return home
-    }
+    }()
+
+    /// Cached PATH string — computed once on first call, reused for all subsequent calls.
+    /// Safe to cache: realHomeDirectory and PATH env are stable for the process lifetime,
+    /// and user tool directories (nvm, bun, cargo) don't change during a session.
+    private static var cachedBuildPath: String?
 
     static func buildPath(additionalPaths: [String]? = nil) -> String {
+        // Fast path: return cached result when no additional paths are needed
+        if additionalPaths == nil, let cached = cachedBuildPath {
+            return cached
+        }
+
         var paths = Set<String>()
 
         if let existingPath = ProcessInfo.processInfo.environment["PATH"] {
@@ -82,7 +92,11 @@ final class ShellExecutor: CommandExecutor {
         }
 
         additionalPaths?.forEach { paths.insert($0) }
-        return paths.sorted().joined(separator: ":")
+        let result = paths.sorted().joined(separator: ":")
+        if additionalPaths == nil {
+            cachedBuildPath = result
+        }
+        return result
     }
 
     static func buildEnvironment(additionalEnv: [String: String]? = nil) -> [String: String] {
@@ -135,7 +149,6 @@ final class ShellExecutor: CommandExecutor {
 
         var env = Self.buildEnvironment(additionalEnv: environment)
         env["TERM"] = "xterm-256color"
-        env["BASH_SILENCE_DEPRECATION_WARNING"] = "1"
         process.environment = env
         let outputPipe = Pipe()
         let errorPipe = Pipe()
@@ -288,6 +301,9 @@ final class ProcessHandle: ExecutorHandle {
     }
 
     deinit {
-        terminationWorkItem?.cancel()
+        // Do NOT cancel terminationWorkItem here. After [self]→[process] capture change,
+        // ProcessHandle can be deallocated while the 3-second SIGKILL timer is pending.
+        // Cancelling it would orphan a process that ignores SIGTERM. Let the work item
+        // fire — it captures [process] directly, so it doesn't need ProcessHandle alive.
     }
 }

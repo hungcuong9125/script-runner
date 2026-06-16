@@ -271,11 +271,12 @@ class ScriptManager: ObservableObject {
 
         do {
             let scriptId = script.id
-            _ = try executor.execute(
+            let killInstanceId = UUID()
+            let killHandle = try executor.execute(
                 command: script.killCommand,
                 workingDirectory: workingDir,
                 environment: nil,
-                instanceId: UUID(),
+                instanceId: killInstanceId,
                 outputHandler: { output, isError in
                     logStore.append(output, isError: isError)
                 },
@@ -289,9 +290,17 @@ class ScriptManager: ObservableObject {
                         logStore.append("Force kill exited with code \(exitCode)", isError: true)
                     }
 
-                    self.statuses[scriptId] = .stopped
+                    // Guard: if a new main process started after the kill-command began,
+                    // don't overwrite its .running status.
+                    let hasNewMainProcess = self.handles[scriptId]?.isRunning == true
+                    if !hasNewMainProcess {
+                        self.statuses[scriptId] = .stopped
+                    }
                 }
             )
+
+            // Keep kill handle alive until it terminates (don't discard)
+            _ = killHandle
 
             logStore.append("Force kill command started")
 

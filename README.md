@@ -160,9 +160,12 @@ ScriptRunner/
 
 ### Security
 
-- Fixed `CharacterSet` in `sanitizeFileName()` accidentally replacing the digit `0` instead of the null character — script names containing digits now produce correct log file paths
+- Fixed `CharacterSet` in `sanitizeFileName()` accidentally replacing the digit `0` instead of the null character — `\\0` in Swift string literal is backslash + digit 0, not U+0000
 - Fixed `updateScript()` migration passing the updated script (new name) to `migrateLogIfNeeded()` instead of the old script — log files are now correctly located and moved on rename
-- Fixed `LogStore.deinit` race condition with `fileQueue` — `closeFile()` is now dispatched through `fileQueue.sync` to avoid concurrent access to `fileHandle`
+- Fixed `LogStore.deinit` race condition with `fileQueue` — uses `DispatchSpecificKey` to detect if already on fileQueue and avoid deadlock from `sync` on same queue
+- Fixed `ProcessHandle.deinit` canceling SIGKILL work item — `deleteScript` could orphan processes that ignore SIGTERM by canceling the force-kill timer before it fires
+- Fixed `forceKillScript` termination handler missing instance guard — could overwrite `.running` status of a subsequent run if kill-command process finishes after a new script starts
+- Fixed `clear()` silent no-op when file exists but handle is nil (e.g., permissions changed) — now attempts to reopen the handle instead of silently doing nothing
 - Fixed `clear()` not calling `closeFile()` before setting `fileHandle` to nil — prevents dangling file descriptors when the file is externally deleted and recreated
 - Fixed pipe drain ordering in `ShellExecutor` — readability handlers are now nilled before draining buffers, closing a race window where incomplete UTF-8 data could be permanently lost
 - Fixed `ProcessHandle.terminate()` capturing `[self]` in `DispatchWorkItem` — now captures `[process]` to avoid extending `ProcessHandle` lifetime and leaking file descriptors
@@ -176,12 +179,15 @@ ScriptRunner/
 
 ### Refactored
 
-- Removed dead code: `pendingRestarts` dictionary (never populated), `LogEntryRow` struct (never instantiated), `formattedDate()` helper (no longer needed)
+- Removed dead code: `pendingRestarts` dictionary (never populated), `LogEntryRow` struct (never instantiated), `formattedDate()` helper (no longer needed), `BASH_SILENCE_DEPRECATION_WARNING` env var (only affects bash, shell is zsh)
 - Removed ~50 verbose/obvious comments throughout codebase
 - Extracted `logStore(for:)` helper to eliminate duplicated fallback pattern in `startScript()` and `forceKillScript()`
 - Extracted `sanitizeFileName()` and `legacyLogFilePath()` static helpers for reuse
 - Made `logDirectory` a lazy `static let` (was recomputed on every call)
 - Hoisted `CharacterSet` to `static let` in `sanitizeFileName()` (was allocated per call)
+- Cached `buildPath()` result — eliminates redundant filesystem scans (70+ stat calls) on each script start
+- Made `userPaths` and `realHomeDirectory` lazy `static let` (were recomputed on every call)
+- Corrected misleading `DateFormatter.fileTime` doc comment — thread safety comes from serial queue, not from having a separate instance
 
 ### Tests
 

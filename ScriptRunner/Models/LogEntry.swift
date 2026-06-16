@@ -24,7 +24,12 @@ class LogStore: ObservableObject {
     private let maxEntries = 1000
     private let logFilePath: String?
     private var fileHandle: FileHandle?
-    private let fileQueue = DispatchQueue(label: "com.scriptrunner.logstore.file", qos: .utility)
+    private static let queueKey = DispatchSpecificKey<Bool>()
+    private let fileQueue: DispatchQueue = {
+        let q = DispatchQueue(label: "com.scriptrunner.logstore.file", qos: .utility)
+        q.setSpecific(key: queueKey, value: true)
+        return q
+    }()
     private var setupFailed = false
 
     init(logFilePath: String? = nil) {
@@ -91,11 +96,18 @@ class LogStore: ObservableObject {
         }
         fileQueue.async { [weak self] in
             guard let self = self else { return }
-            if let path = self.logFilePath, !FileManager.default.fileExists(atPath: path) {
-                self.fileHandle?.closeFile()
-                self.fileHandle = nil
-                self.setupFailed = false
-                self.setupLogFile(at: path)
+            if let path = self.logFilePath {
+                if !FileManager.default.fileExists(atPath: path) {
+                    // File was deleted externally — recreate it
+                    self.fileHandle?.closeFile()
+                    self.fileHandle = nil
+                    self.setupFailed = false
+                    self.setupLogFile(at: path)
+                } else if self.fileHandle == nil {
+                    // File exists but handle is nil (e.g., permissions changed) — try to reopen
+                    self.setupFailed = false
+                    self.setupLogFile(at: path)
+                }
             }
             self.fileHandle?.seek(toFileOffset: 0)
             self.fileHandle?.truncateFile(atOffset: 0)
@@ -103,9 +115,16 @@ class LogStore: ObservableObject {
     }
 
     deinit {
-        let handle = fileHandle
-        fileQueue.sync {
-            handle?.closeFile()
+        // Route closeFile through fileQueue to avoid data race with concurrent writes.
+        // If deinit happens to run ON fileQueue (last strong ref released from a
+        // fileQueue.async block's `guard let self`), calling sync would deadlock.
+        // Detect this with DispatchSpecificKey and call directly if already on queue.
+        if DispatchQueue.getSpecific(key: Self.queueKey) == true {
+            fileHandle?.closeFile()
+        } else {
+            fileQueue.sync {
+                fileHandle?.closeFile()
+            }
         }
     }
 }
