@@ -14,19 +14,20 @@ class ScriptManager: ObservableObject {
     private let storageKey = "ScriptRunner.scripts"
     private var pendingRestartIds: Set<UUID> = []
 
-    static var logDirectory: String {
+    static let logDirectory: String = {
         let home = ShellExecutor.realHomeDirectory
         return (home as NSString).appendingPathComponent("Library/Logs/ScriptRunner")
-    }
+    }()
 
     func logFilePath(for script: Script) -> String {
         let safeName = Self.sanitizeFileName(script.name)
         return "\(Self.logDirectory)/\(safeName)-\(script.id.uuidString.prefix(8)).log"
     }
 
+    private static let unsafeFileNameChars = CharacterSet(charactersIn: "/:\\?*\"<>| ")
+
     static func sanitizeFileName(_ name: String) -> String {
-        let unsafeChars = CharacterSet(charactersIn: "/:\\0?*\"<>| ")
-        return name.components(separatedBy: unsafeChars).joined(separator: "-")
+        return name.components(separatedBy: unsafeFileNameChars).joined(separator: "-")
     }
 
     static func legacyLogFilePath(for script: Script) -> String {
@@ -107,13 +108,14 @@ class ScriptManager: ObservableObject {
 
     func updateScript(_ script: Script) {
         if let index = scripts.firstIndex(where: { $0.id == script.id }) {
-            let oldPath = logFilePath(for: scripts[index])
+            let oldScript = scripts[index]
+            let oldPath = logFilePath(for: oldScript)
             var updated = script
             updated.updatedAt = Date()
             scripts[index] = updated
             let newPath = logFilePath(for: updated)
             if oldPath != newPath {
-                migrateLogIfNeeded(script: updated, newPath: newPath)
+                migrateLogIfNeeded(script: oldScript, newPath: newPath)
                 logs[script.id] = LogStore(logFilePath: newPath)
             }
             saveScripts()

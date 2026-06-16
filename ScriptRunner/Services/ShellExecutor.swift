@@ -178,6 +178,9 @@ final class ShellExecutor: CommandExecutor {
         }
 
         process.terminationHandler = { proc in
+            outputPipe.fileHandleForReading.readabilityHandler = nil
+            errorPipe.fileHandleForReading.readabilityHandler = nil
+
             stdoutLock.lock()
             let remainingStdout = pendingStdout
             pendingStdout = Data()
@@ -193,9 +196,6 @@ final class ShellExecutor: CommandExecutor {
             if !remainingStderr.isEmpty, let output = String(data: remainingStderr, encoding: .utf8), !output.isEmpty {
                 outputHandler(output, true)
             }
-
-            outputPipe.fileHandleForReading.readabilityHandler = nil
-            errorPipe.fileHandleForReading.readabilityHandler = nil
 
             try? inputPipe.fileHandleForWriting.close()
 
@@ -256,8 +256,8 @@ final class ProcessHandle: ExecutorHandle {
         terminationWorkItem?.cancel()
         sendSignal(SIGTERM)
         let processId = process.processIdentifier
-        let workItem = DispatchWorkItem { [self] in
-            guard self.process.isRunning else { return }
+        let workItem = DispatchWorkItem { [process] in
+            guard process.isRunning else { return }
             let pgid = getpgid(processId)
             if pgid > 0 {
                 kill(-pgid, SIGKILL)

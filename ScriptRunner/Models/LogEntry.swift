@@ -76,7 +76,7 @@ class LogStore: ObservableObject {
             }
             guard let fileHandle = self.fileHandle else { return }
             for (line, _) in entriesToAdd {
-                let timestamp = DateFormatter.scriptRunnerTime.string(from: Date())
+                let timestamp = DateFormatter.fileTime.string(from: Date())
                 let logLine = "[\(timestamp)] \(line)\n"
                 if let data = logLine.data(using: .utf8) {
                     fileHandle.write(data)
@@ -92,6 +92,7 @@ class LogStore: ObservableObject {
         fileQueue.async { [weak self] in
             guard let self = self else { return }
             if let path = self.logFilePath, !FileManager.default.fileExists(atPath: path) {
+                self.fileHandle?.closeFile()
                 self.fileHandle = nil
                 self.setupFailed = false
                 self.setupLogFile(at: path)
@@ -102,6 +103,9 @@ class LogStore: ObservableObject {
     }
 
     deinit {
-        fileHandle?.closeFile()
+        let handle = fileHandle
+        fileQueue.sync {
+            handle?.closeFile()
+        }
     }
 }

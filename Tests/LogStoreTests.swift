@@ -181,6 +181,8 @@ func testSanitizeFileName() {
     assertEqual(ScriptManager.sanitizeFileName("test<>file"), "test-file", "angle brackets replaced")
     assertEqual(ScriptManager.sanitizeFileName("normal-name"), "normal-name", "hyphens preserved")
     assertEqual(ScriptManager.sanitizeFileName(""), "", "empty string unchanged")
+    assertEqual(ScriptManager.sanitizeFileName("backup_2024"), "backup_2024", "digits preserved")
+    assertEqual(ScriptManager.sanitizeFileName("v2.0-prod"), "v2.0-prod", "digit 0 preserved")
 }
 
 func testLegacyLogFilePath() {
