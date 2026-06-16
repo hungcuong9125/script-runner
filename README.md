@@ -156,7 +156,17 @@ ScriptRunner/
 - Fixed `clear()` writing to stale file handle after external file deletion
 - Fixed `terminate()` force-kill timer using `[weak self]` which could allow orphan processes if handle was deallocated before 3-second timeout
 - Fixed pipe buffer data loss at process exit — remaining stdout/stderr data is now drained before removing readability handlers
-- Fixed incomplete filename sanitization — `logFilePath()` now replaces `/:\\0?*\"<>| ` instead of only `/` and space
+- Fixed incomplete filename sanitization — `logFilePath()` now replaces `/:\\?*\"<>| ` instead of only `/` and space
+
+### Security
+
+- Fixed `CharacterSet` in `sanitizeFileName()` accidentally replacing the digit `0` instead of the null character — script names containing digits now produce correct log file paths
+- Fixed `updateScript()` migration passing the updated script (new name) to `migrateLogIfNeeded()` instead of the old script — log files are now correctly located and moved on rename
+- Fixed `LogStore.deinit` race condition with `fileQueue` — `closeFile()` is now dispatched through `fileQueue.sync` to avoid concurrent access to `fileHandle`
+- Fixed `clear()` not calling `closeFile()` before setting `fileHandle` to nil — prevents dangling file descriptors when the file is externally deleted and recreated
+- Fixed pipe drain ordering in `ShellExecutor` — readability handlers are now nilled before draining buffers, closing a race window where incomplete UTF-8 data could be permanently lost
+- Fixed `ProcessHandle.terminate()` capturing `[self]` in `DispatchWorkItem` — now captures `[process]` to avoid extending `ProcessHandle` lifetime and leaking file descriptors
+- Fixed `DateFormatter` thread safety — `LogStore.append()` now uses a dedicated `fileTime` formatter for background file I/O, isolated from the main-thread `scriptRunnerTime` formatter
 
 ### Changed
 
@@ -170,10 +180,13 @@ ScriptRunner/
 - Removed ~50 verbose/obvious comments throughout codebase
 - Extracted `logStore(for:)` helper to eliminate duplicated fallback pattern in `startScript()` and `forceKillScript()`
 - Extracted `sanitizeFileName()` and `legacyLogFilePath()` static helpers for reuse
+- Made `logDirectory` a lazy `static let` (was recomputed on every call)
+- Hoisted `CharacterSet` to `static let` in `sanitizeFileName()` (was allocated per call)
 
 ### Tests
 
 - Added unit tests (`Tests/LogStoreTests.swift`) covering LogStore append, file creation, single timestamp, multi-line, file recreation, stale handle clear, max entries, filename sanitization, legacy path migration, and ShellExecutor PATH building
+- Added test cases verifying digit preservation in `sanitizeFileName()`
 
 ## Recent Changes (v0.5.5)
 
