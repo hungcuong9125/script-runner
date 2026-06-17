@@ -5,7 +5,7 @@ A macOS Menu Bar application to manage and run scripts in the background.
 ![macOS 14+](https://img.shields.io/badge/macOS-14%2B-blue)
 ![Swift 5](https://img.shields.io/badge/Swift-5-orange)
 ![SwiftUI](https://img.shields.io/badge/SwiftUI-blue)
-![Version](https://img.shields.io/badge/version-0.6.0-green)
+![Version](https://img.shields.io/badge/version-0.6.1-green)
 [![Build](https://github.com/hungcuong9125/ScriptRunner/actions/workflows/build.yml/badge.svg)](https://github.com/hungcuong9125/ScriptRunner/actions/workflows/build.yml)
 
 ![ScriptRunner Screenshot](docs/images/screenshot.png)
@@ -145,6 +145,11 @@ ScriptRunner/
     └── MenuBarView.swift          # Menu bar popover UI
 ```
 
+## Recent Changes (v0.6.1)
+
+- Fixed process leaks on termination — app now synchronously terminates all running scripts and their process groups and executes custom kill commands when the app terminates.
+- Redesigned script selection dropdown — replaced native Picker with a custom Menu, utilizing a flat status dot (●) with center vertical alignment and appropriate colors (gray, green, red) for different script states.
+
 ## Recent Changes (v0.6.0)
 
 ### Fixed
@@ -188,11 +193,6 @@ ScriptRunner/
 
 - Added unit tests (`Tests/LogStoreTests.swift`) covering LogStore append, file creation, single timestamp, multi-line, file recreation, stale handle clear, max entries, filename sanitization, legacy path migration, and ShellExecutor PATH building
 - Added test cases verifying digit preservation in `sanitizeFileName()`
-
-## Recent Changes (v0.6.1)
-
-- Fixed process leaks on termination — app now synchronously terminates all running scripts and their process groups and executes custom kill commands when the app terminates.
-- Redesigned script selection dropdown — replaced native Picker with a custom Menu, utilizing a flat status dot (●) with center vertical alignment and appropriate colors (gray, green, red) for different script states.
 
 ## Recent Changes (v0.5.5)
 
