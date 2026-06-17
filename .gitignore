@@ -19,6 +19,7 @@ xcuserdata/
 
 ## Swift Package Manager
 .build/
+Build/
 
 ## DerivedData
 DerivedData/

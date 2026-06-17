@@ -1255,22 +1255,50 @@ struct LogsTabView: View {
 
     private var toolbarView: some View {
         HStack(spacing: 12) {
-            Picker("Script", selection: $selectedScript) {
-                Text("Select a script").tag(nil as Script?)
-                ForEach(scriptManager.scripts) { script in
-                    HStack {
-                        Image(systemName: (scriptManager.statuses[script.id] ?? .stopped).icon)
-                        Text(script.name)
+            HStack(spacing: 8) {
+                Text("Script")
+                    .foregroundColor(.secondary)
+                
+                Menu {
+                    Button("Select a script") {
+                        selectedScript = nil
                     }
-                    .tag(script as Script?)
+                    ForEach(scriptManager.scripts) { script in
+                        let status = scriptManager.statuses[script.id] ?? .stopped
+                        Button(action: { selectedScript = script }) {
+                            statusDotText(for: status) + Text(script.name)
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        if let script = selectedScript {
+                            Text(script.name)
+                                .foregroundColor(.primary)
+                        } else {
+                            Text("Select a script")
+                                .foregroundColor(.secondary)
+                        }
+                        
+                        Spacer()
+                        
+                        Image(systemName: "chevron.up.chevron.down")
+                            .font(.system(size: 10))
+                            .foregroundColor(.secondary)
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Color.gray.opacity(0.1))
+                    .cornerRadius(6)
                 }
+                .menuStyle(.borderlessButton)
+                .frame(width: 160)
             }
-            .frame(width: 200)
 
             if let script = selectedScript {
                 let status = scriptManager.statuses[script.id] ?? .stopped
                 HStack(spacing: 4) {
                     Image(systemName: status.icon)
+                        .font(.system(size: 8))
                         .foregroundColor(statusColor(for: status))
                     Text(status.displayName)
                         .foregroundColor(.secondary)
@@ -1414,6 +1442,26 @@ struct LogsTabView: View {
         case .stopped: return .gray
         case .running: return .green
         case .crashed: return .red
+        }
+    }
+
+    private func statusDotText(for status: ScriptStatus) -> Text {
+        switch status {
+        case .stopped:
+            return Text("● ")
+                .font(.system(size: 10))
+                .foregroundColor(.gray)
+                .baselineOffset(1)
+        case .running:
+            return Text("● ")
+                .font(.system(size: 10))
+                .foregroundColor(.green)
+                .baselineOffset(1)
+        case .crashed:
+            return Text("● ")
+                .font(.system(size: 10))
+                .foregroundColor(.red)
+                .baselineOffset(1)
         }
     }
 }
