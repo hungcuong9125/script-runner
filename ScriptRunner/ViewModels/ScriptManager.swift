@@ -324,6 +324,31 @@ class ScriptManager: ObservableObject {
         }
     }
 
+    func terminateAllScriptsForAppExit() {
+        for script in scripts {
+            guard statuses[script.id] == .running else { continue }
+            
+            if script.hasKillCommand {
+                let workingDir = script.effectiveWorkingDirectory
+                let process = Process()
+                process.executableURL = URL(fileURLWithPath: "/bin/zsh")
+                process.arguments = ["-c", script.killCommand]
+                process.currentDirectoryURL = URL(fileURLWithPath: workingDir)
+                process.environment = ShellExecutor.buildEnvironment()
+                do {
+                    try process.run()
+                    process.waitUntilExit()
+                } catch {
+                    print("Failed to run kill command for script \(script.name) on exit: \(error)")
+                }
+            }
+            
+            if let handle = handles[script.id] {
+                handle.forceTerminate()
+            }
+        }
+    }
+
     func startAutoStartScripts() {
         for script in scripts where script.isAutoStart {
             startScript(script)

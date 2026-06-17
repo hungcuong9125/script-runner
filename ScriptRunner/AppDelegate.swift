@@ -11,7 +11,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        ScriptManager.shared.stopAllScripts()
+        ScriptManager.shared.terminateAllScriptsForAppExit()
     }
 
     private func configureNotifications() {
