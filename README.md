@@ -189,7 +189,7 @@ ScriptRunner/
 - Added unit tests (`Tests/LogStoreTests.swift`) covering LogStore append, file creation, single timestamp, multi-line, file recreation, stale handle clear, max entries, filename sanitization, legacy path migration, and ShellExecutor PATH building
 - Added test cases verifying digit preservation in `sanitizeFileName()`
 
-## Recent Changes (v0.5.6)
+## Recent Changes (v0.6.1)
 
 - Fixed process leaks on termination — app now synchronously terminates all running scripts and their process groups and executes custom kill commands when the app terminates.
 - Redesigned script selection dropdown — replaced native Picker with a custom Menu, utilizing a flat status dot (●) with center vertical alignment and appropriate colors (gray, green, red) for different script states.
