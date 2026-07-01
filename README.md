@@ -5,7 +5,7 @@ A macOS Menu Bar application to manage and run scripts in the background.
 ![macOS 14+](https://img.shields.io/badge/macOS-14%2B-blue)
 ![Swift 5](https://img.shields.io/badge/Swift-5-orange)
 ![SwiftUI](https://img.shields.io/badge/SwiftUI-blue)
-![Version](https://img.shields.io/badge/version-0.6.2-green)
+![Version](https://img.shields.io/badge/version-0.6.3-green)
 [![Build](https://github.com/hungcuong9125/ScriptRunner/actions/workflows/build.yml/badge.svg)](https://github.com/hungcuong9125/ScriptRunner/actions/workflows/build.yml)
 
 ![ScriptRunner Screenshot](docs/images/screenshot.png)
@@ -144,6 +144,16 @@ ScriptRunner/
     ├── MainWindowView.swift       # Main window with all tabs
     └── MenuBarView.swift          # Menu bar popover UI
 ```
+
+## Recent Changes (v0.6.3)
+
+### Changed
+
+- Replaced `Image(systemName:)` checkmark with `Text("✓")` in the Logs tab script selection menu for consistency.
+
+### Refactored
+
+- Extracted inline `HStack` for menu item labels into a dedicated `menuItemLabel(for:status:isSelected:)` helper method.
 
 ## Recent Changes (v0.6.2)
 

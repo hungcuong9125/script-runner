@@ -1264,14 +1264,7 @@ struct LogsTabView: View {
                         let status = scriptManager.statuses[script.id] ?? .stopped
                         let isSelected = selectedScript?.id == script.id
                         Button(action: { selectedScript = script }) {
-                            HStack {
-                                statusDot(for: status)
-                                Text(script.name)
-                                if isSelected {
-                                    Spacer()
-                                    Image(systemName: "checkmark")
-                                }
-                            }
+                            menuItemLabel(for: script, status: status, isSelected: isSelected)
                         }
                     }
                 } label: {
@@ -1455,6 +1448,16 @@ struct LogsTabView: View {
             .font(.system(size: 10))
             .foregroundColor(statusColor(for: status))
             .baselineOffset(1)
+    }
+
+    private func menuItemLabel(for script: Script, status: ScriptStatus, isSelected: Bool) -> Text {
+        let dot = Text("●  ")
+            .font(.system(size: 10))
+            .foregroundColor(statusColor(for: status))
+            .baselineOffset(1)
+        let name = Text(script.name)
+        let checkmark = isSelected ? Text("    ✓") : Text("")
+        return dot + name + checkmark
     }
 }
 
