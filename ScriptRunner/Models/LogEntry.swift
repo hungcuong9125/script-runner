@@ -24,16 +24,18 @@ class LogStore: ObservableObject {
     private let maxEntries = 1000
     private let logFilePath: String?
     private var fileHandle: FileHandle?
-    private static let queueKey = DispatchSpecificKey<Bool>()
-    private let fileQueue: DispatchQueue = {
-        let q = DispatchQueue(label: "com.scriptrunner.logstore.file", qos: .utility)
-        q.setSpecific(key: queueKey, value: true)
-        return q
-    }()
+    private static let queueKey = DispatchSpecificKey<String>()
+    private let queueLabel: String
+    private let fileQueue: DispatchQueue
     private var setupFailed = false
 
     init(logFilePath: String? = nil) {
         self.logFilePath = logFilePath
+        let label = "com.scriptrunner.logstore.file.\(UUID().uuidString.prefix(8))"
+        self.queueLabel = label
+        let q = DispatchQueue(label: label, qos: .utility)
+        q.setSpecific(key: Self.queueKey, value: label)
+        self.fileQueue = q
         if let path = logFilePath {
             setupLogFile(at: path)
         }
@@ -68,8 +70,22 @@ class LogStore: ObservableObject {
             }
         }
 
-        fileQueue.async { [weak self] in
-            guard let self = self else { return }
+        let logPath = logFilePath
+        fileQueue.async { [weak self, entriesToAdd, logPath] in
+            guard let self = self else {
+                for (line, _) in entriesToAdd {
+                    guard let path = logPath else { continue }
+                    let timestamp = DateFormatter.fileTime.string(from: Date())
+                    let logLine = "[\(timestamp)] \(line)\n"
+                    if let data = logLine.data(using: .utf8),
+                       let handle = FileHandle(forWritingAtPath: path) {
+                        handle.seekToEndOfFile()
+                        handle.write(data)
+                        handle.closeFile()
+                    }
+                }
+                return
+            }
             if let path = self.logFilePath, self.fileHandle == nil, !self.setupFailed {
                 self.setupLogFile(at: path)
             }
@@ -115,11 +131,7 @@ class LogStore: ObservableObject {
     }
 
     deinit {
-        // Route closeFile through fileQueue to avoid data race with concurrent writes.
-        // If deinit happens to run ON fileQueue (last strong ref released from a
-        // fileQueue.async block's `guard let self`), calling sync would deadlock.
-        // Detect this with DispatchSpecificKey and call directly if already on queue.
-        if DispatchQueue.getSpecific(key: Self.queueKey) == true {
+        if DispatchQueue.getSpecific(key: Self.queueKey) == queueLabel {
             fileHandle?.closeFile()
         } else {
             fileQueue.sync {

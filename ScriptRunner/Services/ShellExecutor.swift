@@ -51,13 +51,9 @@ final class ShellExecutor: CommandExecutor {
         return home
     }()
 
-    /// Cached PATH string — computed once on first call, reused for all subsequent calls.
-    /// Safe to cache: realHomeDirectory and PATH env are stable for the process lifetime,
-    /// and user tool directories (nvm, bun, cargo) don't change during a session.
     private static var cachedBuildPath: String?
 
     static func buildPath(additionalPaths: [String]? = nil) -> String {
-        // Fast path: return cached result when no additional paths are needed
         if additionalPaths == nil, let cached = cachedBuildPath {
             return cached
         }
@@ -127,20 +123,16 @@ final class ShellExecutor: CommandExecutor {
         process.executableURL = URL(fileURLWithPath: "/bin/zsh")
 
         let wrappedCommand = """
-        # Source shell profiles for PATH
         [ -f ~/.zshenv ] && source ~/.zshenv 2>/dev/null
         [ -f ~/.zprofile ] && source ~/.zprofile 2>/dev/null
         [ -f ~/.zshrc ] && source ~/.zshrc 2>/dev/null
 
-        # Handle termination signals gracefully
         cleanup() {
-            # Send SIGTERM to all child processes in our process group
             pkill -TERM -P $$ 2>/dev/null
             exit 0
         }
         trap cleanup SIGTERM SIGINT SIGHUP
 
-        # Execute the command
         \(command)
         """
 
@@ -301,9 +293,6 @@ final class ProcessHandle: ExecutorHandle {
     }
 
     deinit {
-        // Do NOT cancel terminationWorkItem here. After [self]→[process] capture change,
-        // ProcessHandle can be deallocated while the 3-second SIGKILL timer is pending.
-        // Cancelling it would orphan a process that ignores SIGTERM. Let the work item
-        // fire — it captures [process] directly, so it doesn't need ProcessHandle alive.
+        // Don't cancel terminationWorkItem — it captures [process] directly and runs independently.
     }
 }

@@ -1256,17 +1256,22 @@ struct LogsTabView: View {
     private var toolbarView: some View {
         HStack(spacing: 12) {
             HStack(spacing: 8) {
-                Text("Script")
-                    .foregroundColor(.secondary)
-                
                 Menu {
-                    Button("Select a script") {
+                    Button("None") {
                         selectedScript = nil
                     }
                     ForEach(scriptManager.scripts) { script in
                         let status = scriptManager.statuses[script.id] ?? .stopped
+                        let isSelected = selectedScript?.id == script.id
                         Button(action: { selectedScript = script }) {
-                            statusDotText(for: status) + Text(script.name)
+                            HStack {
+                                statusDot(for: status)
+                                Text(script.name)
+                                if isSelected {
+                                    Spacer()
+                                    Image(systemName: "checkmark")
+                                }
+                            }
                         }
                     }
                 } label: {
@@ -1278,9 +1283,9 @@ struct LogsTabView: View {
                             Text("Select a script")
                                 .foregroundColor(.secondary)
                         }
-                        
+
                         Spacer()
-                        
+
                         Image(systemName: "chevron.up.chevron.down")
                             .font(.system(size: 10))
                             .foregroundColor(.secondary)
@@ -1445,24 +1450,11 @@ struct LogsTabView: View {
         }
     }
 
-    private func statusDotText(for status: ScriptStatus) -> Text {
-        switch status {
-        case .stopped:
-            return Text("● ")
-                .font(.system(size: 10))
-                .foregroundColor(.gray)
-                .baselineOffset(1)
-        case .running:
-            return Text("● ")
-                .font(.system(size: 10))
-                .foregroundColor(.green)
-                .baselineOffset(1)
-        case .crashed:
-            return Text("● ")
-                .font(.system(size: 10))
-                .foregroundColor(.red)
-                .baselineOffset(1)
-        }
+    private func statusDot(for status: ScriptStatus) -> some View {
+        Text("●")
+            .font(.system(size: 10))
+            .foregroundColor(statusColor(for: status))
+            .baselineOffset(1)
     }
 }
 

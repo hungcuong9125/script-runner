@@ -2,6 +2,10 @@ import Foundation
 import Combine
 import UserNotifications
 
+// Not annotated @MainActor because ShellExecutor.execute() runs termination handlers
+// that dispatch to DispatchQueue.main, and terminateAllScriptsForAppExit accesses state
+// from the main thread (AppKit's applicationWillTerminate). All @Published mutations
+// happen via DispatchQueue.main.async or from main-thread callers.
 class ScriptManager: ObservableObject {
     static let shared = ScriptManager()
 
@@ -10,6 +14,7 @@ class ScriptManager: ObservableObject {
     @Published private(set) var logs: [UUID: LogStore] = [:]
 
     private var handles: [UUID: ExecutorHandle] = [:]
+    private var killHandles: [UUID: ExecutorHandle] = [:]
     private let executor: CommandExecutor = ShellExecutor()
     private let storageKey = "ScriptRunner.scripts"
     private var pendingRestartIds: Set<UUID> = []
@@ -192,22 +197,9 @@ class ScriptManager: ObservableObject {
                     if let currentHandle = self.handles[scriptId],
                        currentHandle.instanceId == handleInstanceId {
                         self.handles.removeValue(forKey: scriptId)
-
-                        if exitCode == 0 {
-                            self.statuses[scriptId] = .stopped
-                            logStore.append("Process exited normally")
-                        } else {
-                            self.statuses[scriptId] = .crashed(exitCode: exitCode)
-                            logStore.append("Process exited with code \(exitCode)", isError: true)
-                            if let script = self.scripts.first(where: { $0.id == scriptId }) {
-                                self.sendCrashNotification(script: script, exitCode: exitCode)
-                            }
-                        }
-
-                        if self.pendingRestartIds.remove(scriptId) != nil,
-                           let script = self.scripts.first(where: { $0.id == scriptId }) {
-                            self.startScript(script)
-                        }
+                        self.handleProcessExit(scriptId: scriptId, exitCode: exitCode, logStore: logStore)
+                    } else if self.statuses[scriptId] == .running {
+                        self.handleProcessExit(scriptId: scriptId, exitCode: exitCode, logStore: logStore)
                     }
                 }
             )
@@ -249,22 +241,21 @@ class ScriptManager: ObservableObject {
             return
         }
 
-        stopScript(script, cancelPendingRestart: false)
         pendingRestartIds.insert(scriptId)
+        stopScript(script, cancelPendingRestart: false)
     }
 
     func forceKillScript(_ script: Script) {
         guard script.hasKillCommand else { return }
+        pendingRestartIds.remove(script.id)
 
         let logStore = logStore(for: script)
-
         logStore.append("══════════════════════════════════════")
         logStore.append("Executing force kill command...")
         logStore.append("Command: \(script.killCommand)")
 
         if let handle = handles[script.id] {
             handle.forceTerminate()
-            handles.removeValue(forKey: script.id)
         }
 
         let workingDir = script.effectiveWorkingDirectory
@@ -290,23 +281,25 @@ class ScriptManager: ObservableObject {
                         logStore.append("Force kill exited with code \(exitCode)", isError: true)
                     }
 
-                    // Guard: if a new main process started after the kill-command began,
-                    // don't overwrite its .running status.
-                    let hasNewMainProcess = self.handles[scriptId]?.isRunning == true
-                    if !hasNewMainProcess {
+                    if self.handles[scriptId]?.isRunning == true {
+                        // A new main process started after the kill command began
+                        // don't overwrite its .running status
+                    } else {
                         self.statuses[scriptId] = .stopped
                     }
+
+                    self.killHandles.removeValue(forKey: scriptId)
                 }
             )
 
-            // Keep kill handle alive until it terminates (don't discard)
-            _ = killHandle
-
+            killHandles[script.id] = killHandle
             logStore.append("Force kill command started")
 
         } catch {
             logStore.append("Failed to execute kill command: \(error.localizedDescription)", isError: true)
-            statuses[script.id] = .stopped
+            if self.handles[script.id]?.isRunning != true {
+                self.statuses[script.id] = .stopped
+            }
         }
     }
 
@@ -324,29 +317,90 @@ class ScriptManager: ObservableObject {
         }
     }
 
-    func terminateAllScriptsForAppExit() {
-        for script in scripts {
-            guard statuses[script.id] == .running else { continue }
-            
-            if script.hasKillCommand {
-                let workingDir = script.effectiveWorkingDirectory
-                let process = Process()
-                process.executableURL = URL(fileURLWithPath: "/bin/zsh")
-                process.arguments = ["-c", script.killCommand]
-                process.currentDirectoryURL = URL(fileURLWithPath: workingDir)
-                process.environment = ShellExecutor.buildEnvironment()
-                do {
-                    try process.run()
-                    process.waitUntilExit()
-                } catch {
-                    print("Failed to run kill command for script \(script.name) on exit: \(error)")
-                }
-            }
-            
-            if let handle = handles[script.id] {
-                handle.forceTerminate()
+    private func handleProcessExit(scriptId: UUID, exitCode: Int32, logStore: LogStore) {
+        if exitCode == 0 {
+            statuses[scriptId] = .stopped
+            logStore.append("Process exited normally")
+        } else {
+            statuses[scriptId] = .crashed(exitCode: exitCode)
+            logStore.append("Process exited with code \(exitCode)", isError: true)
+            if let script = scripts.first(where: { $0.id == scriptId }) {
+                sendCrashNotification(script: script, exitCode: exitCode)
             }
         }
+
+        if pendingRestartIds.remove(scriptId) != nil,
+           let script = scripts.first(where: { $0.id == scriptId }) {
+            startScript(script)
+        }
+    }
+
+    func terminateAllScriptsForAppExit() {
+        let group = DispatchGroup()
+
+        for script in scripts {
+            guard statuses[script.id] == .running else { continue }
+
+            if script.hasKillCommand {
+                group.enter()
+                let workingDir = script.effectiveWorkingDirectory
+                let scriptId = script.id
+                let killCmd = script.killCommand
+                let scriptName = script.name
+                DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                    defer { group.leave() }
+
+                    let process = Process()
+                    process.executableURL = URL(fileURLWithPath: "/bin/zsh")
+
+                    let wrappedKillCommand = """
+                    [ -f ~/.zshenv ] && source ~/.zshenv 2>/dev/null
+                    [ -f ~/.zprofile ] && source ~/.zprofile 2>/dev/null
+                    [ -f ~/.zshrc ] && source ~/.zshrc 2>/dev/null
+                    \(killCmd)
+                    """
+
+                    process.arguments = ["-c", wrappedKillCommand]
+                    process.currentDirectoryURL = URL(fileURLWithPath: workingDir)
+                    process.environment = ShellExecutor.buildEnvironment()
+                    do {
+                        try process.run()
+                        let timedOut = !Self.waitForProcess(process, timeout: 5)
+                        if timedOut {
+                            process.terminate()
+                            process.waitUntilExit()
+                        }
+
+                        guard let self = self else { return }
+                        if let handle = self.handles[scriptId] {
+                            handle.forceTerminate()
+                        }
+                    } catch {
+                        print("Failed to run kill command for script \(scriptName) on exit: \(error)")
+                        guard let self = self else { return }
+                        if let handle = self.handles[scriptId] {
+                            handle.forceTerminate()
+                        }
+                    }
+                }
+            } else {
+                if let handle = handles[script.id] {
+                    handle.forceTerminate()
+                }
+            }
+        }
+
+        _ = group.wait(timeout: .now() + .seconds(10))
+    }
+
+    private static func waitForProcess(_ process: Process, timeout: TimeInterval) -> Bool {
+        let group = DispatchGroup()
+        group.enter()
+        DispatchQueue.global().async {
+            process.waitUntilExit()
+            group.leave()
+        }
+        return group.wait(timeout: .now() + .seconds(Int(timeout))) == .success
     }
 
     func startAutoStartScripts() {

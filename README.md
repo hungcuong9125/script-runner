@@ -5,7 +5,7 @@ A macOS Menu Bar application to manage and run scripts in the background.
 ![macOS 14+](https://img.shields.io/badge/macOS-14%2B-blue)
 ![Swift 5](https://img.shields.io/badge/Swift-5-orange)
 ![SwiftUI](https://img.shields.io/badge/SwiftUI-blue)
-![Version](https://img.shields.io/badge/version-0.6.1-green)
+![Version](https://img.shields.io/badge/version-0.6.2-green)
 [![Build](https://github.com/hungcuong9125/ScriptRunner/actions/workflows/build.yml/badge.svg)](https://github.com/hungcuong9125/ScriptRunner/actions/workflows/build.yml)
 
 ![ScriptRunner Screenshot](docs/images/screenshot.png)
@@ -144,6 +144,31 @@ ScriptRunner/
     ├── MainWindowView.swift       # Main window with all tabs
     └── MenuBarView.swift          # Menu bar popover UI
 ```
+
+## Recent Changes (v0.6.2)
+
+### Fixed
+
+- Fixed main thread blocking during app exit — kill commands now run on background queues with a 5-second timeout and shell profile sourcing to prevent freeze on quit.
+- Fixed orphaned `.running` status when a process crashes before the handle is stored in the `handles` dictionary — termination handler now recovers by checking `statuses`.
+- Fixed restart race condition — `pendingRestartId` is now inserted before `stopScript()` to prevent losing a pending restart when the process exits between the two calls.
+- Fixed `forceKillScript` dead guard — handle is no longer removed from `handles` before the kill command's termination handler runs, restoring correct `.running` status preservation if a new process starts during force-kill.
+- Fixed `LogStore` deallocating between async blocks — when `LogStore` is released between the in-memory and file-writing dispatches, the fallback path now opens and writes to the log file directly.
+- Fixed `LogStore` per-instance `DispatchSpecificKey` — switched from a shared static key to instance-unique queue labels, preventing deadlock detection misfire when one instance's deinit runs on another's queue.
+- Fixed `forceKillScript` catch block not updating script status on failure — now sets `.stopped` when the kill executor fails and no new main process is running.
+
+### Changed
+
+- Redesigned script selection dropdown in Logs tab — replaced native Picker with a custom Menu, showing a checkmark on the currently selected script and a flat status dot (●) with appropriate colors for each script state. Changed deselection button from "Select a script" to "None".
+- Removed redundant `Text("Script")` label from Logs tab toolbar.
+- Simplified `statusDotText` from three identical switch branches to a single expression with a color parameter.
+
+### Refactored
+
+- Extracted `handleProcessExit()` helper to eliminate duplicate exit-handling logic across `startScript()` termination handler paths.
+- Added `killHandles` dictionary to keep force-kill executor handles alive until their termination handler fires.
+- Added `waitForProcess(_:timeout:)` static helper with configurable timeout for kill commands.
+- Trimmed ~50 lines of verbose/obvious comments from `ShellExecutor` and `LogEntry` source files.
 
 ## Recent Changes (v0.6.1)
 
