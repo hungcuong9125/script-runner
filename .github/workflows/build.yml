@@ -6,98 +6,144 @@ on:
     tags: [ 'v*' ]
   pull_request:
     branches: [ main ]
+  workflow_dispatch:
 
 permissions:
   contents: write
 
-jobs:
-  build:
-    runs-on: macos-15
+concurrency:
+  group: build-release-${{ github.ref }}
+  cancel-in-progress: true
 
+jobs:
+  build-macos:
+    name: Build ${{ matrix.display_name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - display_name: Apple Silicon
+            runner: macos-26
+            archs: arm64
+            artifact_name: ScriptRunner-apple-silicon
+            artifact_suffix: apple-silicon
+            lipo_pattern: arm64
+          - display_name: Intel
+            runner: macos-26-intel
+            archs: x86_64
+            artifact_name: ScriptRunner-intel
+            artifact_suffix: intel
+            lipo_pattern: x86_64
+
+    runs-on: ${{ matrix.runner }}
     steps:
     - name: Checkout
       uses: actions/checkout@v4
 
-    - name: Select Xcode
-      run: sudo xcode-select -s /Applications/Xcode_16.2.app/Contents/Developer
+    - name: Setup Xcode
+      uses: maxim-lobanov/setup-xcode@v1
+      with:
+        xcode-version: latest-stable
 
-    - name: Build Universal App
+    - name: Extract Version
+      id: version
       run: |
+        set -euo pipefail
+        VERSION=$(sed -n 's/.*MARKETING_VERSION = \([0-9][0-9.]*\);/\1/p' ScriptRunner.xcodeproj/project.pbxproj | head -n 1)
+        if [ -z "$VERSION" ]; then
+          echo "Failed to detect app version"
+          exit 1
+        fi
+        echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+    - name: Build App
+      run: |
+        set -euo pipefail
         xcodebuild build \
           -project ScriptRunner.xcodeproj \
           -scheme ScriptRunner \
           -configuration Release \
-          -derivedDataPath build \
-          ARCHS="arm64 x86_64" \
-          ONLY_ACTIVE_ARCH=NO \
+          -derivedDataPath "build/${{ matrix.artifact_suffix }}" \
+          ARCHS="${{ matrix.archs }}" \
+          ONLY_ACTIVE_ARCH=YES \
           CODE_SIGN_IDENTITY="" \
           CODE_SIGNING_REQUIRED=NO \
           CODE_SIGNING_ALLOWED=NO
 
     - name: Ad-hoc Code Sign
       run: |
-        APP_PATH=$(find build -name "ScriptRunner.app" -type d | head -1)
+        set -euo pipefail
+        APP_PATH="build/${{ matrix.artifact_suffix }}/Build/Products/Release/ScriptRunner.app"
         echo "Ad-hoc signing: $APP_PATH"
+        if [ ! -d "$APP_PATH" ]; then
+          echo "Error: ScriptRunner.app not found"
+          exit 1
+        fi
         codesign --remove-signature "$APP_PATH" 2>/dev/null || true
         codesign --force --sign - "$APP_PATH"
-        codesign --verify --verbose "$APP_PATH"
+        codesign --verify --deep --strict --verbose=2 "$APP_PATH"
         echo "=== Code signature ==="
         codesign -dvv "$APP_PATH" 2>&1 | head -8
 
     - name: Verify Architecture
       run: |
-        APP_PATH=$(find build -name "ScriptRunner.app" -type d | head -1)
+        set -euo pipefail
+        APP_PATH="build/${{ matrix.artifact_suffix }}/Build/Products/Release/ScriptRunner.app"
         echo "Found app at: $APP_PATH"
         if [ -z "$APP_PATH" ]; then
           echo "Error: ScriptRunner.app not found"
           exit 1
         fi
         echo "=== Architecture ==="
-        lipo -info "$APP_PATH/Contents/MacOS/ScriptRunner"
+        LIPO_INFO=$(lipo -info "$APP_PATH/Contents/MacOS/ScriptRunner")
+        echo "$LIPO_INFO"
+        echo "$LIPO_INFO" | grep -q "${{ matrix.lipo_pattern }}"
 
-    - name: Create DMG
+    - name: Create Archives
       run: |
-        APP_PATH=$(find build -name "ScriptRunner.app" -type d | head -1)
-        VERSION=$(grep -A1 "MARKETING_VERSION" ScriptRunner.xcodeproj/project.pbxproj | grep -o '[0-9]\.[0-9]\.[0-9]' | head -1)
-        DMG_NAME="ScriptRunner_${VERSION}_universal.dmg"
+        set -euo pipefail
+        APP_PATH="build/${{ matrix.artifact_suffix }}/Build/Products/Release/ScriptRunner.app"
+        VERSION="${{ steps.version.outputs.version }}"
+        DMG_NAME="ScriptRunner_${VERSION}_${{ matrix.artifact_suffix }}.dmg"
+        ZIP_NAME="ScriptRunner_${VERSION}_${{ matrix.artifact_suffix }}.zip"
+        STAGING_DIR=$(mktemp -d)
+        trap 'rm -rf "$STAGING_DIR"' EXIT
         echo "Creating DMG: $DMG_NAME"
-        mkdir -p dmg_staging
-        cp -R "$APP_PATH" dmg_staging/
-        ln -s /Applications dmg_staging/Applications
-        hdiutil create -volname "ScriptRunner" -srcfolder dmg_staging -ov -format UDZO "$DMG_NAME"
+        cp -R "$APP_PATH" "$STAGING_DIR/"
+        ln -s /Applications "$STAGING_DIR/Applications"
+        hdiutil create -volname "ScriptRunner" -srcfolder "$STAGING_DIR" -ov -format UDZO "$DMG_NAME"
         ls -lh "$DMG_NAME"
-        cd "$(dirname "$APP_PATH")"
-        zip -r "$GITHUB_WORKSPACE/ScriptRunner_${VERSION}_universal.zip" ScriptRunner.app
+        ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" "$ZIP_NAME"
+        ls -lh "$ZIP_NAME"
 
     - name: Upload Artifacts
       uses: actions/upload-artifact@v4
       with:
-        name: ScriptRunner
+        name: ${{ matrix.artifact_name }}
         path: |
-          ScriptRunner_*.dmg
-          ScriptRunner_*.zip
+          ScriptRunner_*_${{ matrix.artifact_suffix }}.dmg
+          ScriptRunner_*_${{ matrix.artifact_suffix }}.zip
         retention-days: 30
 
   release:
-    needs: build
-    runs-on: macos-15
+    needs: build-macos
+    runs-on: ubuntu-latest
     if: startsWith(github.ref, 'refs/tags/v')
 
     steps:
-    - name: Download Artifacts
+    - name: Download All Artifacts
       uses: actions/download-artifact@v4
       with:
-        name: ScriptRunner
-        path: .
+        path: release-artifacts
 
-    - name: List Files
-      run: ls -lh
+    - name: List Release Files
+      run: find release-artifacts -type f \( -name "*.dmg" -o -name "*.zip" \) -print | sort
 
     - name: Create Release
-      uses: softprops/action-gh-release@v1
+      uses: softprops/action-gh-release@v2
       with:
         name: ScriptRunner ${{ github.ref_name }}
         files: |
-          ScriptRunner_*.dmg
-          ScriptRunner_*.zip
+          release-artifacts/**/*.dmg
+          release-artifacts/**/*.zip
         generate_release_notes: true

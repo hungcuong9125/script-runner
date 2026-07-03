@@ -262,7 +262,9 @@ struct QuickScriptRow: View {
     }
 }
 
+#if DEBUG
 #Preview {
     MenuBarView()
         .environmentObject(ScriptManager.shared)
 }
+#endif

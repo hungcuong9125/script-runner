@@ -96,25 +96,22 @@ struct MainWindowView: View {
     }
 
     private var tabContent: some View {
-        ZStack {
-            ScriptsTabView(
-                isAddingScript: $isAddingScript,
-                selectedScriptId: $selectedScriptId,
-                onViewLog: { script in
-                    selectedScriptForLog = script
-                    selectedTab = .logs
-                }
-            )
-            .opacity(selectedTab == .scripts ? 1 : 0)
-            .allowsHitTesting(selectedTab == .scripts)
-
-            LogsTabView(selectedScript: $selectedScriptForLog)
-                .opacity(selectedTab == .logs ? 1 : 0)
-                .allowsHitTesting(selectedTab == .logs)
-
-            SettingsTabView()
-                .opacity(selectedTab == .settings ? 1 : 0)
-                .allowsHitTesting(selectedTab == .settings)
+        Group {
+            switch selectedTab {
+            case .scripts:
+                ScriptsTabView(
+                    isAddingScript: $isAddingScript,
+                    selectedScriptId: $selectedScriptId,
+                    onViewLog: { script in
+                        selectedScriptForLog = script
+                        selectedTab = .logs
+                    }
+                )
+            case .logs:
+                LogsTabView(selectedScript: $selectedScriptForLog)
+            case .settings:
+                SettingsTabView()
+            }
         }
     }
 
@@ -266,20 +263,18 @@ struct ScriptsTabView: View {
             } else {
                 List {
                     ForEach(scriptManager.scripts) { script in
-                        Button {
-                            selectedScriptId = script.id
-                            isAddingScript = false
-                        } label: {
-                            ScriptListRow(
-                                script: script,
-                                status: scriptManager.statuses[script.id] ?? .stopped,
-                                isSelected: selectedScriptId == script.id,
-                                onStart: { scriptManager.startScript(script) },
-                                onStop: { scriptManager.stopScript(script) },
-                                onViewLog: { onViewLog(script) }
-                            )
-                        }
-                        .buttonStyle(.plain)
+                        ScriptListRow(
+                            script: script,
+                            status: scriptManager.statuses[script.id] ?? .stopped,
+                            isSelected: selectedScriptId == script.id,
+                            onSelect: {
+                                selectedScriptId = script.id
+                                isAddingScript = false
+                            },
+                            onStart: { scriptManager.startScript(script) },
+                            onStop: { scriptManager.stopScript(script) },
+                            onViewLog: { onViewLog(script) }
+                        )
                         .listRowBackground(selectedScriptId == script.id ? Color.accentColor.opacity(0.15) : Color.clear)
                     }
                     .onDelete(perform: deleteScripts)
@@ -419,6 +414,7 @@ struct ScriptListRow: View {
     let script: Script
     let status: ScriptStatus
     let isSelected: Bool
+    let onSelect: () -> Void
     let onStart: () -> Void
     let onStop: () -> Void
     let onViewLog: () -> Void
@@ -488,6 +484,7 @@ struct ScriptListRow: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 4)
         .pointingHandCursor()
+        .onTapGesture(perform: onSelect)
     }
 
     private var statusColor: Color {
@@ -994,6 +991,8 @@ struct AutoGrowingTextView: NSViewRepresentable {
         let textView = NSTextView()
         textView.delegate = context.coordinator
         textView.drawsBackground = false
+        textView.isEditable = true
+        textView.isSelectable = true
         textView.isRichText = false
         textView.importsGraphics = false
         textView.isAutomaticQuoteSubstitutionEnabled = false
@@ -1722,7 +1721,9 @@ struct SelectableLogView: NSViewRepresentable {
     }
 }
 
+#if DEBUG
 #Preview {
     MainWindowView()
         .environmentObject(ScriptManager.shared)
 }
+#endif

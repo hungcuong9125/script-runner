@@ -5,7 +5,7 @@ A macOS Menu Bar application to manage and run scripts in the background.
 ![macOS 14+](https://img.shields.io/badge/macOS-14%2B-blue)
 ![Swift 5](https://img.shields.io/badge/Swift-5-orange)
 ![SwiftUI](https://img.shields.io/badge/SwiftUI-blue)
-![Version](https://img.shields.io/badge/version-0.6.3-green)
+![Version](https://img.shields.io/badge/version-0.6.4-green)
 [![Build](https://github.com/hungcuong9125/ScriptRunner/actions/workflows/build.yml/badge.svg)](https://github.com/hungcuong9125/ScriptRunner/actions/workflows/build.yml)
 
 ![ScriptRunner Screenshot](docs/images/screenshot.png)
@@ -144,6 +144,18 @@ ScriptRunner/
     ├── MainWindowView.swift       # Main window with all tabs
     └── MenuBarView.swift          # Menu bar popover UI
 ```
+
+## Recent Changes (v0.6.4)
+
+### Fixed
+
+- Fixed Scripts tab interactions in release builds by rendering only the active tab view, removing the nested row button pattern, and explicitly enabling edit/select behavior for the custom `NSTextView`-backed inputs.
+- Fixed Release builds invoked from `xcodebuild`/CI failing on SwiftUI preview macros by compiling `#Preview` blocks only in `DEBUG`.
+
+### Changed
+
+- Updated the GitHub Actions release pipeline to build and publish separate Apple Silicon and Intel macOS artifacts, using architecture-specific runners and arch-specific DMG/ZIP filenames.
+- Added manual workflow dispatch support and workflow concurrency control for release builds.
 
 ## Recent Changes (v0.6.3)
 
