@@ -20,20 +20,21 @@ struct MenuBarView: View {
             
             footerView
         }
-        .frame(width: 280)
+        .frame(width: 400)
     }
     
     private var headerView: some View {
         HStack {
             Image(systemName: "terminal.fill")
+                .font(.title3)
                 .foregroundColor(.accentColor)
             Text("ScriptRunner")
-                .font(.headline)
+                .font(.title3.weight(.semibold))
             Spacer()
             Text("\(scriptManager.runningCount)/\(scriptManager.scripts.count)")
-                .font(.caption)
-                .padding(.horizontal, 6)
-                .padding(.vertical, 2)
+                .font(.subheadline.weight(.medium))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
                 .background(scriptManager.runningCount > 0 ? Color.green.opacity(0.2) : Color.gray.opacity(0.2))
                 .cornerRadius(4)
         }
@@ -69,13 +70,14 @@ struct MenuBarView: View {
     
     private var scriptListView: some View {
         ScrollView {
-            VStack(spacing: 2) {
+            VStack(spacing: 0) {
                 ForEach(scriptManager.scripts) { script in
                     QuickScriptRow(
                         script: script,
                         status: scriptManager.statuses[script.id] ?? .stopped,
                         onStart: { scriptManager.startScript(script) },
                         onStop: { scriptManager.stopScript(script) },
+                        onForceKill: { scriptManager.forceKillScript(script) },
                         onEdit: {
                             dismiss()
                             DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
@@ -103,11 +105,11 @@ struct MenuBarView: View {
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
         }
-        .frame(minHeight: min(CGFloat(scriptManager.scripts.count) * 36, 250), maxHeight: 250)
+        .frame(minHeight: min(CGFloat(scriptManager.scripts.count) * 32, 280), maxHeight: 280)
     }
     
     private var footerView: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 12) {
             Button(action: {
                 dismiss()
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
@@ -146,21 +148,23 @@ struct MenuBarView: View {
             Spacer()
             
             if !scriptManager.scripts.isEmpty {
-                Button(action: { scriptManager.startAllScripts() }) {
-                    Image(systemName: "play.fill")
+                HStack(spacing: 12) {
+                    Button(action: { scriptManager.startAllScripts() }) {
+                        Image(systemName: "play.fill")
+                    }
+                    .buttonStyle(.borderless)
+                    .help("Start All")
+                    .keyboardShortcut("r", modifiers: [.command, .shift])
+                    .pointingHandCursor()
+
+                    Button(action: { scriptManager.stopAllScripts() }) {
+                        Image(systemName: "stop.fill")
+                    }
+                    .buttonStyle(.borderless)
+                    .help("Stop All")
+                    .keyboardShortcut(".", modifiers: .command)
+                    .pointingHandCursor()
                 }
-                .buttonStyle(.borderless)
-                .help("Start All")
-                .keyboardShortcut("r", modifiers: [.command, .shift])
-                .pointingHandCursor()
-                
-                Button(action: { scriptManager.stopAllScripts() }) {
-                    Image(systemName: "stop.fill")
-                }
-                .buttonStyle(.borderless)
-                .help("Stop All")
-                .keyboardShortcut(".", modifiers: .command)
-                .pointingHandCursor()
             }
             
             Divider()
@@ -174,6 +178,7 @@ struct MenuBarView: View {
             .keyboardShortcut("q", modifiers: .command)
             .pointingHandCursor()
         }
+        .font(.body)
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
     }
@@ -184,69 +189,98 @@ struct QuickScriptRow: View {
     let status: ScriptStatus
     let onStart: () -> Void
     let onStop: () -> Void
+    let onForceKill: () -> Void
     let onEdit: () -> Void
     let onViewLog: () -> Void
     
     @State private var isHovering = false
     
     var body: some View {
-        HStack(spacing: 8) {
-            Circle()
-                .fill(statusColor)
-                .frame(width: 8, height: 8)
-            
-            Text(script.name)
-                .font(.subheadline)
-                .lineLimit(1)
-            
-            if script.isAutoStart {
-                Image(systemName: "bolt.fill")
-                    .font(.caption2)
-                    .foregroundColor(.orange)
-            }
-            
-            Spacer()
-            
-            if isHovering {
-                HStack(spacing: 4) {
-                    if status == .running {
-                        Button(action: onStop) {
-                            Image(systemName: "stop.fill")
-                                .font(.caption)
-                        }
-                        .buttonStyle(.borderless)
-                        .pointingHandCursor()
-                    } else {
-                        Button(action: onStart) {
-                            Image(systemName: "play.fill")
-                                .font(.caption)
-                        }
-                        .buttonStyle(.borderless)
-                        .pointingHandCursor()
-                    }
+        GeometryReader { geometry in
+            let columnGap: CGFloat = 12
+            let availableWidth = geometry.size.width - columnGap
+            let leadingWidth = availableWidth * 0.74
+            let trailingWidth = availableWidth - leadingWidth
 
-                    Button(action: onEdit) {
-                        Image(systemName: "square.and.pencil")
-                            .font(.caption)
+            HStack(spacing: columnGap) {
+                HStack(spacing: 10) {
+                    Circle()
+                        .fill(statusColor)
+                        .frame(width: 10, height: 10)
+
+                    Text(script.name)
+                        .font(.system(size: 14))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+
+                    if script.isAutoStart {
+                        Image(systemName: "bolt.fill")
+                            .font(.caption2)
+                            .foregroundColor(.orange)
                     }
-                    .buttonStyle(.borderless)
-                    .pointingHandCursor()
-                    
-                    Button(action: onViewLog) {
-                        Image(systemName: "doc.text")
-                            .font(.caption)
-                    }
-                    .buttonStyle(.borderless)
-                    .pointingHandCursor()
                 }
-            } else {
-                Text(status.displayName)
-                    .font(.caption)
-                    .foregroundColor(.secondary)
+                .frame(width: leadingWidth, alignment: .leading)
+
+                ZStack(alignment: .trailing) {
+                    Text(status.displayName)
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                        .opacity(isHovering ? 0 : 1)
+
+                    HStack(spacing: 6) {
+                        if status == .running {
+                            Button(action: onStop) {
+                                Image(systemName: "stop.fill")
+                                    .font(.subheadline)
+                            }
+                            .buttonStyle(.borderless)
+                            .pointingHandCursor()
+                        } else {
+                            Button(action: onStart) {
+                                Image(systemName: "play.fill")
+                                    .font(.subheadline)
+                            }
+                            .buttonStyle(.borderless)
+                            .pointingHandCursor()
+                        }
+
+                        Button(action: onEdit) {
+                            Image(systemName: "square.and.pencil")
+                                .font(.subheadline)
+                        }
+                        .buttonStyle(.borderless)
+                        .pointingHandCursor()
+
+                        Button(action: onViewLog) {
+                            Image(systemName: "doc.text")
+                                .font(.subheadline)
+                        }
+                        .buttonStyle(.borderless)
+                        .pointingHandCursor()
+
+                        if script.hasKillCommand {
+                            Button(action: onForceKill) {
+                                Image(systemName: "xmark.octagon.fill")
+                                    .font(.subheadline)
+                            }
+                            .buttonStyle(.borderless)
+                            .foregroundColor(.red)
+                            .help("Force Kill")
+                            .pointingHandCursor()
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .opacity(isHovering ? 1 : 0)
+                    .allowsHitTesting(isHovering)
+                }
+                .frame(width: trailingWidth, alignment: .trailing)
             }
+            .frame(height: geometry.size.height)
         }
+        .frame(height: 24)
         .padding(.horizontal, 8)
-        .padding(.vertical, 6)
+        .padding(.vertical, 4)
         .background(isHovering ? Color.gray.opacity(0.1) : Color.clear)
         .cornerRadius(6)
         .onHover { isHovering = $0 }

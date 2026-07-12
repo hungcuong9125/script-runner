@@ -21,8 +21,6 @@
 		015 /* DateFormatter+ScriptRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 117 /* DateFormatter+ScriptRunner.swift */; };
 /* End PBXBuildFile section */
 
-
-
 /* Begin PBXFileReference section */
 		100 /* ScriptRunner.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ScriptRunner.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		101 /* ScriptRunnerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScriptRunnerApp.swift; sourceTree = "<group>"; };
@@ -40,8 +38,6 @@
 		116 /* Cursor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cursor.swift; sourceTree = "<group>"; };
 		117 /* DateFormatter+ScriptRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DateFormatter+ScriptRunner.swift"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
-
-
 
 /* Begin PBXFrameworksBuildPhase section */
 		200 /* Frameworks */ = {
@@ -73,7 +69,6 @@
 				306 /* Services */,
 				307 /* Extensions */,
 				110 /* Assets.xcassets */,
-
 				111 /* Info.plist */,
 				112 /* ScriptRunner.entitlements */,
 			);
@@ -132,8 +127,6 @@
 			path = Extensions;
 			sourceTree = "<group>";
 		};
-
-
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -215,10 +208,8 @@
 				014 /* Cursor.swift in Sources */,
 				015 /* DateFormatter+ScriptRunner.swift in Sources */,
 			);
-
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-
 /* End PBXSourcesBuildPhase section */
 
 /* Begin XCBuildConfiguration section */
@@ -352,9 +343,9 @@
 				CODE_SIGN_ENTITLEMENTS = ScriptRunner/ScriptRunner.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 9;
+				CURRENT_PROJECT_VERSION = 10;
 				DEAD_CODE_STRIPPING = YES;
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = 4B57FTBB2J;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_USER_SELECTED_FILES = readwrite;
@@ -368,7 +359,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.6.4;
+				MARKETING_VERSION = 0.6.5;
 				PRODUCT_BUNDLE_IDENTIFIER = com.scriptrunner.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -384,9 +375,9 @@
 				CODE_SIGN_ENTITLEMENTS = ScriptRunner/ScriptRunner.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 9;
+				CURRENT_PROJECT_VERSION = 10;
 				DEAD_CODE_STRIPPING = YES;
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = 4B57FTBB2J;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_USER_SELECTED_FILES = readwrite;
@@ -400,7 +391,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.6.4;
+				MARKETING_VERSION = 0.6.5;
 				PRODUCT_BUNDLE_IDENTIFIER = com.scriptrunner.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;

@@ -5,7 +5,7 @@ A macOS Menu Bar application to manage and run scripts in the background.
 ![macOS 14+](https://img.shields.io/badge/macOS-14%2B-blue)
 ![Swift 5](https://img.shields.io/badge/Swift-5-orange)
 ![SwiftUI](https://img.shields.io/badge/SwiftUI-blue)
-![Version](https://img.shields.io/badge/version-0.6.4-green)
+![Version](https://img.shields.io/badge/version-0.6.5-green)
 [![Build](https://github.com/hungcuong9125/ScriptRunner/actions/workflows/build.yml/badge.svg)](https://github.com/hungcuong9125/ScriptRunner/actions/workflows/build.yml)
 
 ![ScriptRunner Screenshot](docs/images/screenshot.png)
@@ -144,6 +144,20 @@ ScriptRunner/
     ├── MainWindowView.swift       # Main window with all tabs
     └── MenuBarView.swift          # Menu bar popover UI
 ```
+
+## Recent Changes (v0.6.5)
+
+### Added
+
+- Added Force Kill button to the menu bar popup — appears on hover in the script row for scripts with a custom kill command configured, using a red `xmark.octagon.fill` icon.
+
+### Changed
+
+- Redesigned QuickScriptRow with GeometryReader-based proportional columns (74% leading / 26% trailing) and a ZStack overlay for status/actions — status text fades out on hover while action buttons fade in, reducing visual clutter.
+- Increased menu bar popover width from 280 to 400 for improved readability.
+- Adjusted script list row height from ~36 to 24px and max height from 250 to 280.
+- Increased counter badge font and padding for better visibility.
+- Set DEVELOPMENT_TEAM code signing identity in Xcode project build settings.
 
 ## Recent Changes (v0.6.4)
 
