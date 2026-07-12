@@ -209,7 +209,7 @@ struct QuickScriptRow: View {
                         .frame(width: 10, height: 10)
 
                     Text(script.name)
-                        .font(.system(size: 14))
+                        .font(.system(size: 13))
                         .lineLimit(1)
                         .truncationMode(.tail)
                         .frame(maxWidth: .infinity, alignment: .leading)

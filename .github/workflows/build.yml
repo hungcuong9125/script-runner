@@ -99,13 +99,12 @@ jobs:
         echo "$LIPO_INFO"
         echo "$LIPO_INFO" | grep -q "${{ matrix.lipo_pattern }}"
 
-    - name: Create Archives
+    - name: Create DMG
       run: |
         set -euo pipefail
         APP_PATH="build/${{ matrix.artifact_suffix }}/Build/Products/Release/ScriptRunner.app"
         VERSION="${{ steps.version.outputs.version }}"
         DMG_NAME="ScriptRunner_${VERSION}_${{ matrix.artifact_suffix }}.dmg"
-        ZIP_NAME="ScriptRunner_${VERSION}_${{ matrix.artifact_suffix }}.zip"
         STAGING_DIR=$(mktemp -d)
         trap 'rm -rf "$STAGING_DIR"' EXIT
         echo "Creating DMG: $DMG_NAME"
@@ -113,16 +112,12 @@ jobs:
         ln -s /Applications "$STAGING_DIR/Applications"
         hdiutil create -volname "ScriptRunner" -srcfolder "$STAGING_DIR" -ov -format UDZO "$DMG_NAME"
         ls -lh "$DMG_NAME"
-        ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" "$ZIP_NAME"
-        ls -lh "$ZIP_NAME"
 
     - name: Upload Artifacts
       uses: actions/upload-artifact@v4
       with:
         name: ${{ matrix.artifact_name }}
-        path: |
-          ScriptRunner_*_${{ matrix.artifact_suffix }}.dmg
-          ScriptRunner_*_${{ matrix.artifact_suffix }}.zip
+        path: ScriptRunner_*_${{ matrix.artifact_suffix }}.dmg
         retention-days: 30
 
   release:
@@ -137,13 +132,11 @@ jobs:
         path: release-artifacts
 
     - name: List Release Files
-      run: find release-artifacts -type f \( -name "*.dmg" -o -name "*.zip" \) -print | sort
+      run: find release-artifacts -type f -name "*.dmg" -print | sort
 
     - name: Create Release
       uses: softprops/action-gh-release@v2
       with:
         name: ScriptRunner ${{ github.ref_name }}
-        files: |
-          release-artifacts/**/*.dmg
-          release-artifacts/**/*.zip
+        files: release-artifacts/**/*.dmg
         generate_release_notes: true

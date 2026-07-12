@@ -18,6 +18,7 @@ class ScriptManager: ObservableObject {
     private let executor: CommandExecutor = ShellExecutor()
     private let storageKey = "ScriptRunner.scripts"
     private var pendingRestartIds: Set<UUID> = []
+    private var manuallyStoppedIds: Set<UUID> = []
 
     static let logDirectory: String = {
         let home = ShellExecutor.realHomeDirectory
@@ -225,6 +226,8 @@ class ScriptManager: ObservableObject {
             return
         }
 
+        manuallyStoppedIds.insert(script.id)
+
         if let logStore = logs[script.id] {
             logStore.append("Stopping process (PID: \(handle.processIdentifier))...")
         }
@@ -318,6 +321,12 @@ class ScriptManager: ObservableObject {
     }
 
     private func handleProcessExit(scriptId: UUID, exitCode: Int32, logStore: LogStore) {
+        if manuallyStoppedIds.remove(scriptId) != nil {
+            statuses[scriptId] = .stopped
+            logStore.append("Process stopped by user")
+            return
+        }
+
         if exitCode == 0 {
             statuses[scriptId] = .stopped
             logStore.append("Process exited normally")

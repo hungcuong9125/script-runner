@@ -145,6 +145,17 @@ ScriptRunner/
     └── MenuBarView.swift          # Menu bar popover UI
 ```
 
+## Recent Changes (v0.6.6)
+
+### Fixed
+
+- Manually stopped scripts now correctly show `.stopped` status and log "Process stopped by user" instead of being misclassified as a normal exit or crash.
+
+### Changed
+
+- Removed ZIP artifact creation from the release pipeline — release builds now only produce DMG files.
+- Adjusted script name font size in the menu bar from 14 to 13 for better visual balance.
+
 ## Recent Changes (v0.6.5)
 
 ### Added
@@ -157,7 +168,6 @@ ScriptRunner/
 - Increased menu bar popover width from 280 to 400 for improved readability.
 - Adjusted script list row height from ~36 to 24px and max height from 250 to 280.
 - Increased counter badge font and padding for better visibility.
-- Set DEVELOPMENT_TEAM code signing identity in Xcode project build settings.
 
 ## Recent Changes (v0.6.4)
 
