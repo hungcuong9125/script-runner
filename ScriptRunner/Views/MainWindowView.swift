@@ -189,14 +189,6 @@ enum MainWindowAction {
     case viewLog(Script)
 }
 
-private struct WidthPreferenceKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = nextValue()
-    }
-}
-
 struct ScriptsTabView: View {
     @EnvironmentObject var scriptManager: ScriptManager
     @Binding var isAddingScript: Bool
@@ -204,8 +196,14 @@ struct ScriptsTabView: View {
     var onViewLog: (Script) -> Void
     @AppStorage("scripts.detailPanelWidth") private var detailPanelWidth: Double = 360
 
+    /// Detail width at the moment the divider drag began, so each drag is
+    /// applied to a fixed origin instead of accumulating rounding error.
+    @State private var dragStartWidth: Double?
+
     private let minListWidth: CGFloat = 300
     private let minDetailWidth: CGFloat = 350
+    private let dividerWidth: CGFloat = 1
+    private let dividerGrabWidth: CGFloat = 9
 
     private var selectedScript: Script? {
         guard let id = selectedScriptId else { return nil }
@@ -217,31 +215,78 @@ struct ScriptsTabView: View {
         return scriptManager.scripts.firstIndex { $0.id == id }
     }
 
+    // A plain HStack with an explicitly sized detail pane, not an HSplitView.
+    //
+    // HSplitView owns the divider position itself and re-derives it from each
+    // pane's ideal width whenever a pane's view identity changes. Selecting a
+    // script swaps the pane between the placeholder, ScriptFormView and
+    // ScriptDetailView — and ScriptDetailView additionally carries `.id(script.id)`
+    // — so every click rebuilt that subtree and the divider snapped back.
+    // Here the width is state we own, so a content swap cannot move it.
     var body: some View {
-        HSplitView {
-            scriptListView
-                .frame(minWidth: minListWidth, maxWidth: .infinity)
+        GeometryReader { geometry in
+            let detailWidth = clampedDetailWidth(detailPanelWidth, totalWidth: geometry.size.width)
 
-            scriptDetailView
-                .frame(minWidth: minDetailWidth, idealWidth: CGFloat(detailPanelWidth), maxWidth: .infinity)
-                .frame(maxHeight: .infinity)
-                .background(Color.white)
-                .background {
-                    GeometryReader { geometry in
-                        Color.clear
-                            .preference(key: WidthPreferenceKey.self, value: geometry.size.width)
-                    }
-                }
-        }
-        .onPreferenceChange(WidthPreferenceKey.self) { width in
-            guard width >= minDetailWidth, abs(width - detailPanelWidth) > 0.5 else { return }
-            detailPanelWidth = Double(width)
+            HStack(spacing: 0) {
+                scriptListView
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                resizeDivider(totalWidth: geometry.size.width)
+
+                // Made greedy first, then pinned: the inner frame guarantees the
+                // pane's content fills the pinned width instead of centring in it.
+                scriptDetailView
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Color.white)
+                    .frame(width: detailWidth)
+            }
         }
         .onChange(of: selectedScriptId) { _, newValue in
             if newValue != nil {
                 isAddingScript = false
             }
         }
+    }
+
+    private func resizeDivider(totalWidth: CGFloat) -> some View {
+        Rectangle()
+            .fill(Color(nsColor: .separatorColor))
+            .frame(width: dividerWidth)
+            .frame(maxHeight: .infinity)
+            .overlay {
+                // Invisible strip wider than the hairline, so the divider is
+                // grabbable without pixel-hunting.
+                Color.clear
+                    .frame(width: dividerGrabWidth)
+                    .contentShape(Rectangle())
+                    .hoverCursor(.resizeLeftRight)
+                    .gesture(
+                        DragGesture(minimumDistance: 0)
+                            .onChanged { value in
+                                let origin = dragStartWidth ?? detailPanelWidth
+                                dragStartWidth = origin
+                                // The detail pane is on the trailing side, so
+                                // dragging left widens it.
+                                detailPanelWidth = clampedDetailWidth(
+                                    origin - Double(value.translation.width),
+                                    totalWidth: totalWidth
+                                )
+                            }
+                            .onEnded { _ in
+                                dragStartWidth = nil
+                            }
+                    )
+            }
+    }
+
+    /// Keeps the pane inside the space actually available.
+    ///
+    /// Applied at render time and not written back to storage, so temporarily
+    /// narrowing the window does not destroy the user's saved width.
+    private func clampedDetailWidth(_ proposed: Double, totalWidth: CGFloat) -> Double {
+        let available = Double(totalWidth - minListWidth - dividerWidth)
+        let upperBound = max(available, Double(minDetailWidth))
+        return min(max(proposed, Double(minDetailWidth)), upperBound)
     }
 
     private var scriptListView: some View {
