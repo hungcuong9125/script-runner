@@ -53,6 +53,30 @@ class LogStore: ObservableObject {
         setupFailed = (fileHandle == nil)
     }
 
+    /// Must be called on `fileQueue` before writing.
+    ///
+    /// Deleting the log file from Finder leaves `fileHandle` perfectly valid but
+    /// pointing at an unlinked inode: every subsequent write succeeds and every
+    /// byte is invisible. Checking only for `fileHandle == nil` never notices,
+    /// so existence of the path is what decides whether to reopen.
+    private func ensureFileHandle(at path: String) {
+        let exists = FileManager.default.fileExists(atPath: path)
+
+        if fileHandle != nil {
+            if exists { return }
+            fileHandle?.closeFile()
+            fileHandle = nil
+            setupFailed = false
+        } else if setupFailed {
+            // A failed open (permissions, disk full) is only retried once the
+            // file is gone, so a broken path does not re-stat on every append.
+            guard !exists else { return }
+            setupFailed = false
+        }
+
+        setupLogFile(at: path)
+    }
+
     func append(_ message: String, isError: Bool = false) {
         let lines = message.components(separatedBy: .newlines)
         let entriesToAdd: [(String, Bool)] = lines.compactMap { line in
@@ -86,14 +110,8 @@ class LogStore: ObservableObject {
                 }
                 return
             }
-            if let path = self.logFilePath, self.fileHandle == nil, !self.setupFailed {
-                self.setupLogFile(at: path)
-            }
-            if let path = self.logFilePath, self.fileHandle == nil, self.setupFailed {
-                if !FileManager.default.fileExists(atPath: path) {
-                    self.setupFailed = false
-                    self.setupLogFile(at: path)
-                }
+            if let path = self.logFilePath {
+                self.ensureFileHandle(at: path)
             }
             guard let fileHandle = self.fileHandle else { return }
             for (line, _) in entriesToAdd {
@@ -113,17 +131,10 @@ class LogStore: ObservableObject {
         fileQueue.async { [weak self] in
             guard let self = self else { return }
             if let path = self.logFilePath {
-                if !FileManager.default.fileExists(atPath: path) {
-                    // File was deleted externally — recreate it
-                    self.fileHandle?.closeFile()
-                    self.fileHandle = nil
-                    self.setupFailed = false
-                    self.setupLogFile(at: path)
-                } else if self.fileHandle == nil {
-                    // File exists but handle is nil (e.g., permissions changed) — try to reopen
-                    self.setupFailed = false
-                    self.setupLogFile(at: path)
-                }
+                // A nil handle here means a previous open failed; clearing is an
+                // explicit user action, so retry it even if the file still exists.
+                self.setupFailed = false
+                self.ensureFileHandle(at: path)
             }
             self.fileHandle?.seek(toFileOffset: 0)
             self.fileHandle?.truncateFile(atOffset: 0)

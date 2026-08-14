@@ -19,6 +19,10 @@
 		013 /* ShellExecutor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 115 /* ShellExecutor.swift */; };
 		014 /* Cursor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 116 /* Cursor.swift */; };
 		015 /* DateFormatter+ScriptRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 117 /* DateFormatter+ScriptRunner.swift */; };
+		016 /* ScriptSchedule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 118 /* ScriptSchedule.swift */; };
+		017 /* ScheduleCalculator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 119 /* ScheduleCalculator.swift */; };
+		018 /* SchedulerService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 120 /* SchedulerService.swift */; };
+		019 /* ScheduleEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 121 /* ScheduleEditorView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -37,6 +41,10 @@
 		115 /* ShellExecutor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShellExecutor.swift; sourceTree = "<group>"; };
 		116 /* Cursor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cursor.swift; sourceTree = "<group>"; };
 		117 /* DateFormatter+ScriptRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DateFormatter+ScriptRunner.swift"; sourceTree = "<group>"; };
+		118 /* ScriptSchedule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScriptSchedule.swift; sourceTree = "<group>"; };
+		119 /* ScheduleCalculator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleCalculator.swift; sourceTree = "<group>"; };
+		120 /* SchedulerService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SchedulerService.swift; sourceTree = "<group>"; };
+		121 /* ScheduleEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleEditorView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -87,6 +95,7 @@
 			isa = PBXGroup;
 			children = (
 				103 /* Script.swift */,
+				118 /* ScriptSchedule.swift */,
 				104 /* LogEntry.swift */,
 			);
 			path = Models;
@@ -105,6 +114,7 @@
 			children = (
 				106 /* MenuBarView.swift */,
 				114 /* MainWindowView.swift */,
+				121 /* ScheduleEditorView.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -114,6 +124,8 @@
 			children = (
 				113 /* WindowManager.swift */,
 				115 /* ShellExecutor.swift */,
+				119 /* ScheduleCalculator.swift */,
+				120 /* SchedulerService.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -207,6 +219,10 @@
 				013 /* ShellExecutor.swift in Sources */,
 				014 /* Cursor.swift in Sources */,
 				015 /* DateFormatter+ScriptRunner.swift in Sources */,
+				016 /* ScriptSchedule.swift in Sources */,
+				017 /* ScheduleCalculator.swift in Sources */,
+				018 /* SchedulerService.swift in Sources */,
+				019 /* ScheduleEditorView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -343,7 +359,7 @@
 				CODE_SIGN_ENTITLEMENTS = ScriptRunner/ScriptRunner.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 10;
+				CURRENT_PROJECT_VERSION = 11;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = 4B57FTBB2J;
 				ENABLE_APP_SANDBOX = NO;
@@ -359,7 +375,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.6.6;
+				MARKETING_VERSION = 0.7.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.scriptrunner.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -375,7 +391,7 @@
 				CODE_SIGN_ENTITLEMENTS = ScriptRunner/ScriptRunner.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 10;
+				CURRENT_PROJECT_VERSION = 11;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = 4B57FTBB2J;
 				ENABLE_APP_SANDBOX = NO;
@@ -391,7 +407,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.6.6;
+				MARKETING_VERSION = 0.7.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.scriptrunner.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;

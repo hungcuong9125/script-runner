@@ -419,6 +419,8 @@ struct ScriptListRow: View {
     let onStop: () -> Void
     let onViewLog: () -> Void
 
+    @ObservedObject private var scheduler = SchedulerService.shared
+
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: status.icon)
@@ -435,6 +437,13 @@ struct ScriptListRow: View {
                         Image(systemName: "bolt.fill")
                             .font(.caption2)
                             .foregroundColor(isSelected ? .accentColor : .orange)
+                    }
+
+                    if script.hasActiveSchedule {
+                        Image(systemName: "clock.fill")
+                            .font(.caption2)
+                            .foregroundColor(scheduleBadgeColor)
+                            .help(scheduleTooltip)
                     }
                 }
 
@@ -510,6 +519,20 @@ struct ScriptListRow: View {
     private var actionColor: Color {
         isSelected ? .accentColor : .secondary
     }
+
+    private var scheduleBadgeColor: Color {
+        if isSelected { return .accentColor }
+        return scheduler.isEnabled ? .blue : .secondary
+    }
+
+    private var scheduleTooltip: String {
+        let summary = ScheduleCalculator.summary(for: script.effectiveSchedule)
+        guard scheduler.isEnabled else {
+            return "\(summary)\nScheduler is turned off in Settings"
+        }
+        guard let next = scheduler.nextRunDate(for: script.id) else { return summary }
+        return "\(summary)\nNext run: \(DateFormatter.scheduleRunDate.string(from: next))"
+    }
 }
 
 enum ScriptFormMode {
@@ -533,12 +556,15 @@ struct ScriptDetailView: View {
     let onForceKill: () -> Void
     let onViewLog: () -> Void
 
+    @ObservedObject private var scheduler = SchedulerService.shared
+
     @State private var isEditing = false
     @State private var editName: String = ""
     @State private var editCommand: String = ""
     @State private var editWorkingDirectory: String = ""
     @State private var editIsAutoStart: Bool = false
     @State private var editKillCommand: String = ""
+    @State private var editSchedule = ScriptSchedule()
     @State private var showDeleteConfirm = false
     @State private var showForceKillConfirm = false
     @State private var copiedField: String?
@@ -644,6 +670,10 @@ struct ScriptDetailView: View {
                             .foregroundColor(script.isAutoStart ? .green : .secondary)
                         Text("Auto-start when app launches")
                     }
+                }
+
+                DetailSection(title: "Schedule") {
+                    ScheduleSummaryView(script: script, scheduler: scheduler)
                 }
 
                 if script.hasKillCommand {
@@ -761,6 +791,10 @@ struct ScriptDetailView: View {
                 Toggle("Auto-start when app launches", isOn: $editIsAutoStart)
             }
 
+            Section("Schedule") {
+                ScheduleEditorView(schedule: $editSchedule)
+            }
+
             Section {
                 VStack(alignment: .leading, spacing: 8) {
                     AutoGrowingTextInput(placeholder: "Force kill command", text: $editKillCommand)
@@ -844,6 +878,7 @@ struct ScriptDetailView: View {
         editWorkingDirectory = script.workingDirectory
         editIsAutoStart = script.isAutoStart
         editKillCommand = script.killCommand
+        editSchedule = script.schedule ?? ScriptSchedule()
     }
 
     private func saveChanges() {
@@ -853,6 +888,9 @@ struct ScriptDetailView: View {
         updated.workingDirectory = editWorkingDirectory
         updated.isAutoStart = editIsAutoStart
         updated.killCommand = editKillCommand
+        // Once a script has ever had a schedule, keep the configuration after it
+        // is switched off so re-enabling restores the previous settings.
+        updated.schedule = (editSchedule.isEnabled || script.schedule != nil) ? editSchedule : nil
         onSave(updated)
         isEditing = false
     }
@@ -1105,6 +1143,7 @@ struct ScriptFormView: View {
     @State private var workingDirectory: String = ""
     @State private var isAutoStart: Bool = false
     @State private var killCommand: String = ""
+    @State private var schedule = ScriptSchedule()
 
     var body: some View {
         VStack(spacing: 0) {
@@ -1137,6 +1176,10 @@ struct ScriptFormView: View {
 
                 Section("Options") {
                     Toggle("Auto-start when app launches", isOn: $isAutoStart)
+                }
+
+                Section("Schedule") {
+                    ScheduleEditorView(schedule: $schedule)
                 }
 
                 Section {
@@ -1178,7 +1221,10 @@ struct ScriptFormView: View {
                         command: command,
                         workingDirectory: workingDirectory,
                         isAutoStart: isAutoStart,
-                        killCommand: killCommand
+                        killCommand: killCommand,
+                        // Scripts without a schedule stay nil rather than
+                        // carrying a disabled default blob around.
+                        schedule: schedule.isEnabled ? schedule : nil
                     )
                     onSave(script)
                 }
@@ -1485,6 +1531,7 @@ struct LogContentView: View {
 
 struct SettingsTabView: View {
     @EnvironmentObject var scriptManager: ScriptManager
+    @ObservedObject private var scheduler = SchedulerService.shared
     @State private var showingExportSuccess = false
     @State private var showingImportError = false
     @State private var importErrorMessage = ""
@@ -1520,6 +1567,27 @@ struct SettingsTabView: View {
                 LabeledContent("Auto-start Scripts") {
                     Text("\(scriptManager.scripts.filter { $0.isAutoStart }.count)")
                 }
+
+                LabeledContent("Scheduled Scripts") {
+                    Text("\(scheduledScriptCount)")
+                }
+            }
+
+            Section("Scheduler") {
+                Toggle("Enable scheduler", isOn: $scheduler.isEnabled)
+
+                Toggle("Notify when a scheduled run starts", isOn: $scheduler.notifyOnRun)
+                    .disabled(!scheduler.isEnabled)
+
+                if let next = nextScheduledRun {
+                    LabeledContent("Next scheduled run") {
+                        Text(DateFormatter.scheduleRunDate.string(from: next))
+                    }
+                }
+
+                Text("Schedules only fire while ScriptRunner is running. A run missed while the app was closed or the Mac was asleep is caught up once at launch, when the script has that option enabled.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
             }
 
             Section("Keyboard Shortcuts") {
@@ -1574,6 +1642,15 @@ struct SettingsTabView: View {
             Text(importErrorMessage)
         }
 
+    }
+
+    private var scheduledScriptCount: Int {
+        scriptManager.scripts.filter { $0.hasActiveSchedule }.count
+    }
+
+    private var nextScheduledRun: Date? {
+        guard scheduler.isEnabled else { return nil }
+        return scheduler.nextFireDates.values.min()
     }
 
     private func exportConfiguration() {

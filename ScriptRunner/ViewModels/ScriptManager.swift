@@ -33,7 +33,29 @@ class ScriptManager: ObservableObject {
     private static let unsafeFileNameChars = CharacterSet(charactersIn: "/:\\?*\"<>| ")
 
     static func sanitizeFileName(_ name: String) -> String {
-        return name.components(separatedBy: unsafeFileNameChars).joined(separator: "-")
+        // Empty components are dropped so a run of unsafe characters ("a<>b",
+        // "a  b") collapses to a single separator instead of "a--b".
+        return name
+            .components(separatedBy: unsafeFileNameChars)
+            .filter { !$0.isEmpty }
+            .joined(separator: "-")
+    }
+
+    /// Log paths written by older builds, newest scheme first. Used to migrate a
+    /// script's existing log file when the naming scheme changes.
+    static func legacyLogFilePaths(for script: Script) -> [String] {
+        let suffix = "\(script.id.uuidString.prefix(8)).log"
+
+        // Pre-collapse sanitizer: kept every empty component, so unsafe runs
+        // produced repeated separators.
+        let uncollapsed = script.name
+            .components(separatedBy: unsafeFileNameChars)
+            .joined(separator: "-")
+
+        // Original scheme: only forward slashes were replaced.
+        let slashOnly = script.name.replacingOccurrences(of: "/", with: "-")
+
+        return [uncollapsed, slashOnly].map { "\(logDirectory)/\($0)-\(suffix)" }
     }
 
     static func legacyLogFilePath(for script: Script) -> String {
@@ -68,13 +90,16 @@ class ScriptManager: ObservableObject {
     }
 
     private func migrateLogIfNeeded(script: Script, newPath: String) {
-        let oldPath = Self.legacyLogFilePath(for: script)
-        guard oldPath != newPath else { return }
         let fm = FileManager.default
-        guard fm.fileExists(atPath: oldPath), !fm.fileExists(atPath: newPath) else { return }
-        let dir = (newPath as NSString).deletingLastPathComponent
-        try? fm.createDirectory(atPath: dir, withIntermediateDirectories: true)
-        try? fm.moveItem(atPath: oldPath, toPath: newPath)
+        guard !fm.fileExists(atPath: newPath) else { return }
+
+        for oldPath in Self.legacyLogFilePaths(for: script) {
+            guard oldPath != newPath, fm.fileExists(atPath: oldPath) else { continue }
+            let dir = (newPath as NSString).deletingLastPathComponent
+            try? fm.createDirectory(atPath: dir, withIntermediateDirectories: true)
+            try? fm.moveItem(atPath: oldPath, toPath: newPath)
+            return
+        }
     }
 
     func saveScripts() {
@@ -90,13 +115,24 @@ class ScriptManager: ObservableObject {
         saveScripts()
     }
 
+    /// Re-anchors a schedule that arrives from a copy or an import.
+    ///
+    /// Keeping the original anchor would make the scheduler read every slot
+    /// since then as a missed run and fire the script the moment it appears.
+    static func reanchoredSchedule(_ schedule: ScriptSchedule?, now: Date = Date()) -> ScriptSchedule? {
+        guard var schedule, schedule.isEnabled else { return schedule }
+        schedule.anchorDate = now
+        return schedule
+    }
+
     func duplicateScript(_ script: Script) -> Script {
         let duplicated = Script(
             name: "\(script.name) Copy",
             command: script.command,
             workingDirectory: script.workingDirectory,
             isAutoStart: script.isAutoStart,
-            killCommand: script.killCommand
+            killCommand: script.killCommand,
+            schedule: Self.reanchoredSchedule(script.schedule)
         )
 
         guard let sourceIndex = scripts.firstIndex(where: { $0.id == script.id }) else {
@@ -306,6 +342,30 @@ class ScriptManager: ObservableObject {
         }
     }
 
+    /// Entry point for `SchedulerService`. Lives here because status, handles
+    /// and log stores are all owned by the manager.
+    @discardableResult
+    func runScheduled(_ script: Script, policy: ScheduleOverlapPolicy) -> ScheduledRunOutcome {
+        let logStore = logStore(for: script)
+        let isRunning = statuses[script.id] == .running || handles[script.id]?.isRunning == true
+
+        if isRunning {
+            switch policy {
+            case .skip:
+                logStore.append("⏰ Scheduled run skipped — script is already running")
+                return .skipped
+            case .restart:
+                logStore.append("⏰ Scheduled run — restarting script")
+                restartScript(script)
+                return .restarted
+            }
+        }
+
+        logStore.append("⏰ Scheduled run triggered")
+        startScript(script)
+        return .started
+    }
+
     func startAllScripts() {
         for script in scripts {
             if statuses[script.id] != .running {
@@ -431,6 +491,8 @@ class ScriptManager: ObservableObject {
 
         for script in imported {
             if !scripts.contains(where: { $0.id == script.id }) {
+                var script = script
+                script.schedule = Self.reanchoredSchedule(script.schedule)
                 addScript(script)
             }
         }

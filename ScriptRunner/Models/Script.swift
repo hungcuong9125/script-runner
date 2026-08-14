@@ -9,14 +9,19 @@ struct Script: Identifiable, Codable, Equatable, Hashable {
     var killCommand: String
     var createdAt: Date
     var updatedAt: Date
-    
+    /// Optional on purpose: Swift's synthesized decoder ignores property default
+    /// values, so a non-optional field here would make every previously saved
+    /// script fail to decode and silently disappear from the list.
+    var schedule: ScriptSchedule?
+
     init(
         id: UUID = UUID(),
         name: String,
         command: String,
         workingDirectory: String = "",
         isAutoStart: Bool = false,
-        killCommand: String = ""
+        killCommand: String = "",
+        schedule: ScriptSchedule? = nil
     ) {
         self.id = id
         self.name = name
@@ -26,10 +31,20 @@ struct Script: Identifiable, Codable, Equatable, Hashable {
         self.killCommand = killCommand
         self.createdAt = Date()
         self.updatedAt = Date()
+        self.schedule = schedule
     }
-    
+
     var hasKillCommand: Bool {
         !killCommand.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    var hasActiveSchedule: Bool {
+        schedule?.isEnabled == true
+    }
+
+    /// The schedule as the scheduler should read it — never nil, always clamped.
+    var effectiveSchedule: ScriptSchedule {
+        (schedule ?? ScriptSchedule()).normalized()
     }
     
     var effectiveWorkingDirectory: String {

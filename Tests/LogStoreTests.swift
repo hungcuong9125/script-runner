@@ -1,27 +1,6 @@
 import Foundation
 
-// MARK: - Test Runner
-
-private var passed = 0
-private var failed = 0
-
-private func assert(_ condition: Bool, _ message: String, file: String = #file, line: Int = #line) {
-    if condition {
-        passed += 1
-    } else {
-        failed += 1
-        print("  FAIL: \(message) (\(file):\(line))")
-    }
-}
-
-private func assertEqual<T: Equatable>(_ a: T, _ b: T, _ message: String, file: String = #file, line: Int = #line) {
-    if a == b {
-        passed += 1
-    } else {
-        failed += 1
-        print("  FAIL: \(message) — expected \(b), got \(a) (\(file):\(line))")
-    }
-}
+// Assertion harness lives in TestSupport.swift so multiple test files share counters.
 
 // MARK: - LogStore Tests
 
@@ -183,6 +162,24 @@ func testSanitizeFileName() {
     assertEqual(ScriptManager.sanitizeFileName(""), "", "empty string unchanged")
     assertEqual(ScriptManager.sanitizeFileName("backup_2024"), "backup_2024", "digits preserved")
     assertEqual(ScriptManager.sanitizeFileName("v2.0-prod"), "v2.0-prod", "digit 0 preserved")
+    assertEqual(ScriptManager.sanitizeFileName("my  script"), "my-script", "runs of spaces collapse")
+    assertEqual(ScriptManager.sanitizeFileName(" padded "), "padded", "leading and trailing unsafe chars dropped")
+    assertEqual(ScriptManager.sanitizeFileName("///"), "", "an all-unsafe name collapses to empty")
+}
+
+func testLegacyLogFilePathsCoverOlderSchemes() {
+    print("  testLegacyLogFilePathsCoverOlderSchemes")
+    let script = Script(name: "test<>file", command: "echo hi")
+    let candidates = ScriptManager.legacyLogFilePaths(for: script)
+    let current = ScriptManager.shared.logFilePath(for: script)
+
+    assertEqual(candidates.count, 2, "two older naming schemes are checked")
+    assert(candidates.contains { $0.contains("test--file") },
+           "the pre-collapse scheme is a migration source")
+    assert(candidates.contains { $0.contains("test<>file") },
+           "the original slash-only scheme is a migration source")
+    assert(current.contains("test-file"), "the current scheme collapses the run")
+    assert(!candidates.contains(current), "migration sources never include the current path")
 }
 
 func testLegacyLogFilePath() {
@@ -238,41 +235,9 @@ func testBuildPath() {
            "PATH should contain standard system paths")
 }
 
-// MARK: - Test Helpers
+// MARK: - Suite
 
-private class Expectation {
-    var isFulfilled = false
-    let description: String
-
-    init(description: String) {
-        self.description = description
-    }
-
-    func fulfill() {
-        isFulfilled = true
-    }
-}
-
-private func expectation(description: String = "") -> Expectation {
-    return Expectation(description: description)
-}
-
-private func wait(for exp: Expectation, timeout: TimeInterval) {
-    let deadline = Date().addingTimeInterval(timeout)
-    while !exp.isFulfilled && Date() < deadline {
-        RunLoop.current.run(mode: .default, before: Date(timeIntervalSinceNow: 0.01))
-    }
-    if !exp.isFulfilled {
-        failed += 1
-        print("  FAIL: Timeout waiting for expectation: \(exp.description)")
-    }
-}
-
-// MARK: - Run All Tests
-
-func runAllTests() {
-    print("\n=== ScriptRunner Unit Tests ===\n")
-
+func runLogStoreTests() {
     print("[LogStore Tests]")
     testLogStoreBasicAppend()
     testLogStoreFileCreation()
@@ -285,6 +250,7 @@ func runAllTests() {
     print("\n[ScriptManager Tests]")
     testSanitizeFileName()
     testLegacyLogFilePath()
+    testLegacyLogFilePathsCoverOlderSchemes()
     testLogFilePathDiffersFromLegacy()
 
     print("\n[LogEntry Tests]")
@@ -294,12 +260,4 @@ func runAllTests() {
     print("\n[ShellExecutor Tests]")
     testRealHomeDirectory()
     testBuildPath()
-
-    print("\n=== Results: \(passed) passed, \(failed) failed ===\n")
-    if failed > 0 {
-        exit(1)
-    }
 }
-
-// Entry point
-runAllTests()

@@ -193,8 +193,9 @@ struct QuickScriptRow: View {
     let onEdit: () -> Void
     let onViewLog: () -> Void
     
+    @ObservedObject private var scheduler = SchedulerService.shared
     @State private var isHovering = false
-    
+
     var body: some View {
         GeometryReader { geometry in
             let columnGap: CGFloat = 12
@@ -210,6 +211,7 @@ struct QuickScriptRow: View {
 
                     Text(script.name)
                         .font(.system(size: 13))
+                        .foregroundColor(.accentColor)
                         .lineLimit(1)
                         .truncationMode(.tail)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -218,6 +220,13 @@ struct QuickScriptRow: View {
                         Image(systemName: "bolt.fill")
                             .font(.caption2)
                             .foregroundColor(.orange)
+                    }
+
+                    if script.hasActiveSchedule {
+                        Image(systemName: "clock.fill")
+                            .font(.caption2)
+                            .foregroundColor(scheduler.isEnabled ? .blue : .secondary)
+                            .help(scheduleTooltip)
                     }
                 }
                 .frame(width: leadingWidth, alignment: .leading)
@@ -282,6 +291,7 @@ struct QuickScriptRow: View {
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
         .background(isHovering ? Color.gray.opacity(0.1) : Color.clear)
+        .contentShape(Rectangle())
         .cornerRadius(6)
         .onHover { isHovering = $0 }
     }
@@ -293,6 +303,15 @@ struct QuickScriptRow: View {
         case .running: return .green
         case .crashed: return .red
         }
+    }
+
+    private var scheduleTooltip: String {
+        let summary = ScheduleCalculator.summary(for: script.effectiveSchedule)
+        guard scheduler.isEnabled else {
+            return "\(summary)\nScheduler is turned off in Settings"
+        }
+        guard let next = scheduler.nextRunDate(for: script.id) else { return summary }
+        return "\(summary)\nNext run: \(DateFormatter.scheduleRunDate.string(from: next))"
     }
 }
 
