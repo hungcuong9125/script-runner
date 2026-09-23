@@ -5,7 +5,7 @@ A macOS Menu Bar application to manage and run scripts in the background.
 ![macOS 14+](https://img.shields.io/badge/macOS-14%2B-blue)
 ![Swift 5](https://img.shields.io/badge/Swift-5-orange)
 ![SwiftUI](https://img.shields.io/badge/SwiftUI-blue)
-![Version](https://img.shields.io/badge/version-0.7.0-green)
+![Version](https://img.shields.io/badge/version-0.8.0-green)
 [![Build](https://github.com/hungcuong9125/ScriptRunner/actions/workflows/build.yml/badge.svg)](https://github.com/hungcuong9125/ScriptRunner/actions/workflows/build.yml)
 
 ![ScriptRunner Screenshot](docs/images/screenshot.png)
@@ -200,7 +200,7 @@ ScriptRunner/
 Compiles the non-UI sources together with `Tests/*.swift` using `swiftc` and runs the
 suite. No Xcode project or test target required.
 
-## Recent Changes (Unreleased)
+## Recent Changes (v0.8.0)
 
 ### Added
 
@@ -219,6 +219,8 @@ suite. No Xcode project or test target required.
   commits once on drop, and both panes are `Equatable` views so a drag only re-runs
   the cheap frame layout, never the pane bodies. Data updates through the script
   manager bypass that equality check, so nothing goes stale.
+- Script names in the menu bar popup were always accent blue and read like links;
+  they now use the primary text color (black in light mode, white in dark mode).
 
 ### Fixed
 
@@ -244,6 +246,8 @@ suite. No Xcode project or test target required.
   and edit forms.
 - The main window title follows the app's display name, so renamed copies (test
   builds run side by side with the installed app) are distinguishable.
+- Verbose source comments condensed; no behavior change.
+- App version bumped to 0.8.0 (build 12).
 
 ## Recent Changes (v0.7.0)
 
