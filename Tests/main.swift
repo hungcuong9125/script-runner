@@ -5,6 +5,8 @@ import Foundation
 
 print("\n=== ScriptRunner Unit Tests ===\n")
 
+runScriptTests()
+
 runLogStoreTests()
 
 print("")

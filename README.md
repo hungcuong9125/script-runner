@@ -62,6 +62,8 @@ xattr -cr /Applications/ScriptRunner.app
    - **Auto-start**: Enable to run automatically on app launch
    - **Schedule**: Optional recurring run — see below
    - **Kill Command**: Optional custom command to force stop the script
+   - **Note**: Optional free-form notes about the script (shown in the detail pane;
+     a small note icon on list rows shows the note as a tooltip)
 
 ### Scheduling a Script
 
@@ -197,6 +199,51 @@ ScriptRunner/
 
 Compiles the non-UI sources together with `Tests/*.swift` using `swiftc` and runs the
 suite. No Xcode project or test target required.
+
+## Recent Changes (Unreleased)
+
+### Added
+
+- **Per-script notes** — a free-form Note field on every script, editable in the
+  add and edit forms and displayed in the detail pane. Notes survive duplicate,
+  export and import, and a small note icon on list rows shows the note as a tooltip.
+- Double-clicking the scripts divider resets the detail pane to its default width.
+
+### Fixed
+
+- Dragging the scripts divider was janky. Every drag event wrote the pane width to
+  `UserDefaults` (a cfprefsd round trip plus an invalidation of every observer of the
+  key) and re-rendered the whole tab — the list rows and the detail pane can never
+  compare equal because of their closure properties, so SwiftUI re-diffed everything
+  on every mouse event. The drag now keeps its live width in transient state and
+  commits once on drop, and both panes are `Equatable` views so a drag only re-runs
+  the cheap frame layout, never the pane bodies. Data updates through the script
+  manager bypass that equality check, so nothing goes stale.
+
+### Fixed
+
+- Divider drag jittered horizontally. The `DragGesture` measured in its own local
+  space while the divider moved under the pointer, so every event's translation
+  picked up the divider's own displacement and the width chased a moving frame.
+  The drag is now measured in a stable named coordinate space on the container,
+  and the pinned pane width is rounded to whole points so the 1pt divider line
+  doesn't shimmer across sub-pixel boundaries.
+
+### Changed
+
+- The scrollbars beside the scripts divider are now slim and faint (3pt translucent
+  knob, no track, fixed 6pt reserved width) instead of the wide dark system knob.
+  Reserving the width unconditionally also stops the content from jumping sideways
+  when wrapping changes made the system scrollbar appear and disappear mid-drag.
+  Applies to the scripts list and the detail pane.
+- The scripts list is a `ScrollView` + `LazyVStack` instead of `List`: NSTableView's
+  relayout on every width change was a large part of the divider-drag stutter.
+  Rows keep the inset-list look (manual selection background and separators);
+  swipe-to-delete is replaced by a right-click Delete on each row.
+- The Note field is a textarea-style box (starts ~4 lines tall) in both the add
+  and edit forms.
+- The main window title follows the app's display name, so renamed copies (test
+  builds run side by side with the installed app) are distinguishable.
 
 ## Recent Changes (v0.7.0)
 

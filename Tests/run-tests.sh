@@ -25,6 +25,7 @@ SOURCES=(
 TESTS=(
   "$ROOT/Tests/main.swift"
   "$ROOT/Tests/TestSupport.swift"
+  "$ROOT/Tests/ScriptTests.swift"
   "$ROOT/Tests/LogStoreTests.swift"
   "$ROOT/Tests/ScheduleTests.swift"
 )

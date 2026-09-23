@@ -132,6 +132,7 @@ class ScriptManager: ObservableObject {
             workingDirectory: script.workingDirectory,
             isAutoStart: script.isAutoStart,
             killCommand: script.killCommand,
+            note: script.note,
             schedule: Self.reanchoredSchedule(script.schedule)
         )
 

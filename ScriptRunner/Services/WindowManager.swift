@@ -40,7 +40,11 @@ class WindowManager {
             defer: false
         )
 
-        window.title = "ScriptRunner"
+        // Follows the app's display name so a renamed copy (e.g. a test build
+        // side by side with the installed app) is distinguishable by title.
+        window.title = (Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String)
+            ?? (Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String)
+            ?? "ScriptRunner"
         window.contentViewController = hostingController
         window.isReleasedWhenClosed = false
         window.minSize = NSSize(width: 700, height: 450)

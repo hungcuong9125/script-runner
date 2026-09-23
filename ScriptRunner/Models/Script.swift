@@ -7,6 +7,7 @@ struct Script: Identifiable, Codable, Equatable, Hashable {
     var workingDirectory: String
     var isAutoStart: Bool
     var killCommand: String
+    var note: String
     var createdAt: Date
     var updatedAt: Date
     /// Optional on purpose: Swift's synthesized decoder ignores property default
@@ -21,6 +22,7 @@ struct Script: Identifiable, Codable, Equatable, Hashable {
         workingDirectory: String = "",
         isAutoStart: Bool = false,
         killCommand: String = "",
+        note: String = "",
         schedule: ScriptSchedule? = nil
     ) {
         self.id = id
@@ -29,13 +31,38 @@ struct Script: Identifiable, Codable, Equatable, Hashable {
         self.workingDirectory = workingDirectory
         self.isAutoStart = isAutoStart
         self.killCommand = killCommand
+        self.note = note
         self.createdAt = Date()
         self.updatedAt = Date()
         self.schedule = schedule
     }
 
+    /// The synthesized decoder ignores property default values, so a `note`
+    /// key absent from data saved by older builds (or older exports) would
+    /// fail the whole decode and wipe the script list. Decode every field
+    /// explicitly and fall back to the default for the ones older data lacks.
+    /// The matching `encode(to:)` stays synthesized.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+
+        id = try container.decode(UUID.self, forKey: .id)
+        name = try container.decode(String.self, forKey: .name)
+        command = try container.decode(String.self, forKey: .command)
+        workingDirectory = try container.decode(String.self, forKey: .workingDirectory)
+        isAutoStart = try container.decode(Bool.self, forKey: .isAutoStart)
+        killCommand = try container.decode(String.self, forKey: .killCommand)
+        note = try container.decodeIfPresent(String.self, forKey: .note) ?? ""
+        createdAt = try container.decode(Date.self, forKey: .createdAt)
+        updatedAt = try container.decode(Date.self, forKey: .updatedAt)
+        schedule = try container.decodeIfPresent(ScriptSchedule.self, forKey: .schedule)
+    }
+
     var hasKillCommand: Bool {
         !killCommand.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    var hasNote: Bool {
+        !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     var hasActiveSchedule: Bool {

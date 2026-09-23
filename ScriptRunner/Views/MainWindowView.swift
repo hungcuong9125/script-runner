@@ -199,21 +199,23 @@ struct ScriptsTabView: View {
     /// Detail width at the moment the divider drag began, so each drag is
     /// applied to a fixed origin instead of accumulating rounding error.
     @State private var dragStartWidth: Double?
+    /// Live width while a drag is in progress. Deliberately not @AppStorage:
+    /// writing UserDefaults on every mouse event is a cfprefsd round trip that
+    /// also invalidates every observer of the key, and at the rate drag events
+    /// arrive that is a major source of drag stutter. The final width is
+    /// committed once, when the drag ends.
+    @State private var dragLiveWidth: Double?
 
+    private let defaultDetailWidth: Double = 360
+    /// Stable coordinate space the divider drag is measured in. The divider
+    /// itself moves under the pointer while dragging, so measuring in its own
+    /// (.local) space makes every event's translation pick up the divider's own
+    /// displacement — the width chases a moving frame and jitters sideways.
+    private static let splitSpaceName = "ScriptsTabView.splitSpace"
     private let minListWidth: CGFloat = 300
     private let minDetailWidth: CGFloat = 350
     private let dividerWidth: CGFloat = 1
     private let dividerGrabWidth: CGFloat = 9
-
-    private var selectedScript: Script? {
-        guard let id = selectedScriptId else { return nil }
-        return scriptManager.scripts.first { $0.id == id }
-    }
-
-    private var selectedScriptIndex: Int? {
-        guard let id = selectedScriptId else { return nil }
-        return scriptManager.scripts.firstIndex { $0.id == id }
-    }
 
     // A plain HStack with an explicitly sized detail pane, not an HSplitView.
     //
@@ -223,23 +225,59 @@ struct ScriptsTabView: View {
     // ScriptDetailView — and ScriptDetailView additionally carries `.id(script.id)`
     // — so every click rebuilt that subtree and the divider snapped back.
     // Here the width is state we own, so a content swap cannot move it.
+    //
+    // Both panes are Equatable and marked `.equatable()`. A drag event only
+    // changes the pane widths, but re-rendering this container would normally
+    // also re-render every pane body: views with closure properties can never
+    // compare equal, so SwiftUI would re-diff the whole List and the whole
+    // detail pane on every mouse event. The custom `==` implementations let
+    // SwiftUI skip those bodies entirely during a drag, leaving only the cheap
+    // frame re-layout. Updates that go through scriptManager's @Published
+    // properties invalidate the panes directly and bypass `==`, so data never
+    // goes stale.
     var body: some View {
         GeometryReader { geometry in
-            let detailWidth = clampedDetailWidth(detailPanelWidth, totalWidth: geometry.size.width)
+            let currentWidth = dragLiveWidth ?? detailPanelWidth
+            // Rounded so the hairline divider and pane edges sit on whole
+            // points — sub-pixel widths make the 1pt line shimmer sideways
+            // while dragging.
+            let detailWidth = clampedDetailWidth(currentWidth, totalWidth: geometry.size.width).rounded()
 
             HStack(spacing: 0) {
-                scriptListView
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                ScriptsListPane(
+                    selectedScriptId: selectedScriptId,
+                    onSelect: { scriptId in
+                        selectedScriptId = scriptId
+                        if scriptId != nil {
+                            isAddingScript = false
+                        }
+                    },
+                    onAddScript: {
+                        isAddingScript = true
+                        selectedScriptId = nil
+                    },
+                    onViewLog: onViewLog
+                )
+                .equatable()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
 
                 resizeDivider(totalWidth: geometry.size.width)
 
                 // Made greedy first, then pinned: the inner frame guarantees the
                 // pane's content fills the pinned width instead of centring in it.
-                scriptDetailView
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(Color.white)
-                    .frame(width: detailWidth)
+                ScriptDetailPane(
+                    isAddingScript: isAddingScript,
+                    selectedScriptId: selectedScriptId,
+                    onDismissAdd: { isAddingScript = false },
+                    onSelectScript: { selectedScriptId = $0 },
+                    onViewLog: onViewLog
+                )
+                .equatable()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Color.white)
+                .frame(width: detailWidth)
             }
+            .coordinateSpace(name: Self.splitSpaceName)
         }
         .onChange(of: selectedScriptId) { _, newValue in
             if newValue != nil {
@@ -255,28 +293,44 @@ struct ScriptsTabView: View {
             .frame(maxHeight: .infinity)
             .overlay {
                 // Invisible strip wider than the hairline, so the divider is
-                // grabbable without pixel-hunting.
+                // grabbable without pixel-hunting. Double-click restores the
+                // default width; the drags in between never move the width, so
+                // the two gestures don't fight.
                 Color.clear
                     .frame(width: dividerGrabWidth)
                     .contentShape(Rectangle())
                     .hoverCursor(.resizeLeftRight)
+                    .simultaneousGesture(
+                        TapGesture(count: 2).onEnded {
+                            detailPanelWidth = defaultDetailWidth
+                        }
+                    )
                     .gesture(
-                        DragGesture(minimumDistance: 0)
+                        DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.splitSpaceName))
                             .onChanged { value in
                                 let origin = dragStartWidth ?? detailPanelWidth
                                 dragStartWidth = origin
+                                // startLocation and location are both taken in
+                                // the container's coordinate space, which never
+                                // moves — the pointer can't chase the divider.
                                 // The detail pane is on the trailing side, so
                                 // dragging left widens it.
-                                detailPanelWidth = clampedDetailWidth(
-                                    origin - Double(value.translation.width),
+                                let draggedLeft = Double(value.startLocation.x - value.location.x)
+                                dragLiveWidth = clampedDetailWidth(
+                                    origin + draggedLeft,
                                     totalWidth: totalWidth
                                 )
                             }
                             .onEnded { _ in
+                                if let liveWidth = dragLiveWidth {
+                                    detailPanelWidth = liveWidth
+                                }
+                                dragLiveWidth = nil
                                 dragStartWidth = nil
                             }
                     )
             }
+            .help("Drag to resize. Double-click to reset.")
     }
 
     /// Keeps the pane inside the space actually available.
@@ -288,8 +342,28 @@ struct ScriptsTabView: View {
         let upperBound = max(available, Double(minDetailWidth))
         return min(max(proposed, Double(minDetailWidth)), upperBound)
     }
+}
 
-    private var scriptListView: some View {
+/// Left pane of the Scripts tab: the list, its toolbar and the action buttons.
+///
+/// Equatable so divider drags skip re-rendering the list rows (see
+/// ScriptsTabView). `selectedScriptId` is the only input that can change
+/// without a scriptManager publish; scripts, statuses and logs all arrive via
+/// the environment object, whose changes invalidate this view directly.
+struct ScriptsListPane: View, Equatable {
+    static func == (lhs: ScriptsListPane, rhs: ScriptsListPane) -> Bool {
+        lhs.selectedScriptId == rhs.selectedScriptId
+    }
+
+    @EnvironmentObject var scriptManager: ScriptManager
+    let selectedScriptId: UUID?
+    /// Selects a script, or clears the selection with nil (swipe-delete of the
+    /// selected row).
+    let onSelect: (UUID?) -> Void
+    let onAddScript: () -> Void
+    let onViewLog: (Script) -> Void
+
+    var body: some View {
         VStack(spacing: 0) {
             HStack {
                 Text("Scripts")
@@ -306,34 +380,48 @@ struct ScriptsTabView: View {
             if scriptManager.scripts.isEmpty {
                 emptyStateView
             } else {
-                List {
-                    ForEach(scriptManager.scripts) { script in
-                        ScriptListRow(
-                            script: script,
-                            status: scriptManager.statuses[script.id] ?? .stopped,
-                            isSelected: selectedScriptId == script.id,
-                            onSelect: {
-                                selectedScriptId = script.id
-                                isAddingScript = false
-                            },
-                            onStart: { scriptManager.startScript(script) },
-                            onStop: { scriptManager.stopScript(script) },
-                            onViewLog: { onViewLog(script) }
-                        )
-                        .listRowBackground(selectedScriptId == script.id ? Color.accentColor.opacity(0.15) : Color.clear)
+                // A ScrollView + LazyVStack instead of List: List is backed by
+                // NSTableView, whose relayout on every width change made the
+                // divider drag stutter. Rows keep the inset-list look with
+                // manual selection background and separators; right-click
+                // replaces List's swipe-to-delete.
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        ForEach(scriptManager.scripts) { script in
+                            ScriptListRow(
+                                script: script,
+                                status: scriptManager.statuses[script.id] ?? .stopped,
+                                isSelected: selectedScriptId == script.id,
+                                onSelect: { onSelect(script.id) },
+                                onStart: { scriptManager.startScript(script) },
+                                onStop: { scriptManager.stopScript(script) },
+                                onViewLog: { onViewLog(script) }
+                            )
+                            .background(
+                                selectedScriptId == script.id
+                                    ? Color.accentColor.opacity(0.15)
+                                    : Color.clear
+                            )
+                            .contextMenu {
+                                Button("Delete", role: .destructive) {
+                                    deleteScript(script)
+                                }
+                            }
+
+                            Divider()
+                                .padding(.leading, 26)
+                        }
                     }
-                    .onDelete(perform: deleteScripts)
+                    // Lives inside the scroll content, where the ancestor walk
+                    // can actually reach the enclosing NSScrollView.
+                    .subtleScrollbar()
                 }
-                .listStyle(.inset)
             }
 
             Divider()
 
             HStack {
-                Button(action: {
-                    isAddingScript = true
-                    selectedScriptId = nil
-                }) {
+                Button(action: onAddScript) {
                     Label("Add Script", systemImage: "plus")
                 }
                 .buttonStyle(.borderedProminent)
@@ -375,19 +463,55 @@ struct ScriptsTabView: View {
         .frame(maxWidth: .infinity)
     }
 
+    private func deleteScript(_ script: Script) {
+        scriptManager.deleteScript(script)
+        if selectedScriptId == script.id {
+            onSelect(nil)
+        }
+    }
+}
+
+/// Right pane of the Scripts tab: the add form, the detail view or the empty
+/// placeholder, depending on the current selection.
+///
+/// Equatable for the same reason as ScriptsListPane (see ScriptsTabView);
+/// `isAddingScript` and `selectedScriptId` are the only inputs that change
+/// without a scriptManager publish. The callbacks are ignored by `==` because
+/// they always target the same underlying state in the owner.
+struct ScriptDetailPane: View, Equatable {
+    static func == (lhs: ScriptDetailPane, rhs: ScriptDetailPane) -> Bool {
+        lhs.isAddingScript == rhs.isAddingScript
+            && lhs.selectedScriptId == rhs.selectedScriptId
+    }
+
+    @EnvironmentObject var scriptManager: ScriptManager
+    let isAddingScript: Bool
+    let selectedScriptId: UUID?
+    let onDismissAdd: () -> Void
+    let onSelectScript: (UUID?) -> Void
+    let onViewLog: (Script) -> Void
+
+    private var selectedScript: Script? {
+        guard let id = selectedScriptId else { return nil }
+        return scriptManager.scripts.first { $0.id == id }
+    }
+
+    private var selectedScriptIndex: Int? {
+        guard let id = selectedScriptId else { return nil }
+        return scriptManager.scripts.firstIndex { $0.id == id }
+    }
+
     @ViewBuilder
-    private var scriptDetailView: some View {
+    var body: some View {
         if isAddingScript {
             ScriptFormView(
                 mode: .add,
                 onSave: { script in
                     scriptManager.addScript(script)
-                    isAddingScript = false
-                    selectedScriptId = script.id
+                    onDismissAdd()
+                    onSelectScript(script.id)
                 },
-                onCancel: {
-                    isAddingScript = false
-                }
+                onCancel: onDismissAdd
             )
         } else if let script = selectedScript {
             ScriptDetailView(
@@ -400,11 +524,11 @@ struct ScriptsTabView: View {
                 },
                 onDelete: {
                     scriptManager.deleteScript(script)
-                    selectedScriptId = nil
+                    onSelectScript(nil)
                 },
                 onDuplicate: {
                     let duplicated = scriptManager.duplicateScript(script)
-                    selectedScriptId = duplicated.id
+                    onSelectScript(duplicated.id)
                 },
                 onMoveUp: {
                     scriptManager.moveScript(id: script.id, by: -1)
@@ -427,7 +551,6 @@ struct ScriptsTabView: View {
             )
             .id(script.id)
         } else {
-
             VStack {
                 Spacer()
                 Image(systemName: "sidebar.right")
@@ -441,16 +564,6 @@ struct ScriptsTabView: View {
                 Spacer()
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-    }
-
-    private func deleteScripts(at offsets: IndexSet) {
-        for index in offsets {
-            let script = scriptManager.scripts[index]
-            scriptManager.deleteScript(script)
-            if selectedScriptId == script.id {
-                selectedScriptId = nil
-            }
         }
     }
 }
@@ -490,12 +603,27 @@ struct ScriptListRow: View {
                             .foregroundColor(scheduleBadgeColor)
                             .help(scheduleTooltip)
                     }
+
+                    if script.hasNote {
+                        Image(systemName: "note.text")
+                            .font(.caption2)
+                            .foregroundColor(isSelected ? .accentColor : .secondary)
+                            .help(script.note)
+                    }
                 }
 
                 Text(script.command)
                     .font(.caption)
                     .foregroundColor(secondaryTextColor)
                     .lineLimit(1)
+
+                if script.hasNote {
+                    Text(script.note)
+                        .font(.caption2)
+                        .italic()
+                        .foregroundColor(secondaryTextColor)
+                        .lineLimit(1)
+                }
             }
 
             Spacer()
@@ -609,6 +737,7 @@ struct ScriptDetailView: View {
     @State private var editWorkingDirectory: String = ""
     @State private var editIsAutoStart: Bool = false
     @State private var editKillCommand: String = ""
+    @State private var editNote: String = ""
     @State private var editSchedule = ScriptSchedule()
     @State private var showDeleteConfirm = false
     @State private var showForceKillConfirm = false
@@ -709,6 +838,27 @@ struct ScriptDetailView: View {
                     }
                 }
 
+                DetailSection(title: "Note") {
+                    if script.hasNote {
+                        HStack(alignment: .top, spacing: 8) {
+                            Text(script.note)
+                                .font(.body)
+                                .textSelection(.enabled)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(8)
+                                .background(Color.gray.opacity(0.1))
+                                .cornerRadius(6)
+
+                            CopyButton(text: script.note, fieldName: "note", copiedField: $copiedField)
+                        }
+                    } else {
+                        Text("No notes yet — click Edit to add one.")
+                            .font(.caption)
+                            .italic()
+                            .foregroundColor(.secondary)
+                    }
+                }
+
                 DetailSection(title: "Options") {
                     HStack {
                         Image(systemName: script.isAutoStart ? "checkmark.circle.fill" : "circle")
@@ -802,6 +952,7 @@ struct ScriptDetailView: View {
 
             }
             .padding()
+            .subtleScrollbar()
         }
         .alert("Force Kill Script?", isPresented: $showForceKillConfirm) {
             Button("Cancel", role: .cancel) {}
@@ -856,6 +1007,15 @@ struct ScriptDetailView: View {
                             .foregroundColor(.orange)
                             .font(.caption)
                     }
+                }
+            }
+
+            Section("Note") {
+                VStack(alignment: .leading, spacing: 8) {
+                    AutoGrowingTextInput(placeholder: "Notes about this script", text: $editNote, textAreaMinHeight: 88)
+                    Text("Optional: what it does, how to use it, caveats…")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
                 }
             }
         }
@@ -923,6 +1083,7 @@ struct ScriptDetailView: View {
         editWorkingDirectory = script.workingDirectory
         editIsAutoStart = script.isAutoStart
         editKillCommand = script.killCommand
+        editNote = script.note
         editSchedule = script.schedule ?? ScriptSchedule()
     }
 
@@ -933,6 +1094,7 @@ struct ScriptDetailView: View {
         updated.workingDirectory = editWorkingDirectory
         updated.isAutoStart = editIsAutoStart
         updated.killCommand = editKillCommand
+        updated.note = editNote
         // Once a script has ever had a schedule, keep the configuration after it
         // is switched off so re-enabling restores the previous settings.
         updated.schedule = (editSchedule.isEnabled || script.schedule != nil) ? editSchedule : nil
@@ -1004,6 +1166,90 @@ struct CopyButton: View {
     }
 }
 
+// MARK: - Subtle Scrollbar
+
+/// A slim, faint replacement for the stock scrollbar next to the divider: the
+/// system knob is wide and dark, which visually crowds the list rows and the
+/// resize divider.
+final class SubtleScroller: NSScroller {
+    override class func scrollerWidth(for controlSize: NSControl.ControlSize, scrollerStyle: NSScroller.Style) -> CGFloat {
+        6
+    }
+
+    override func drawKnob() {
+        // Skip entirely when the content fits — a full-height faint line would
+        // read as a second divider.
+        guard knobProportion < 1 else { return }
+        let fullKnob = rect(for: .knob)
+        guard fullKnob.height > 2 else { return }
+
+        let thinWidth: CGFloat = 3
+        let rect = NSRect(
+            x: fullKnob.midX - thinWidth / 2,
+            y: fullKnob.minY + 1,
+            width: thinWidth,
+            height: fullKnob.height - 2
+        )
+        NSColor.secondaryLabelColor.withAlphaComponent(0.45).setFill()
+        NSBezierPath(roundedRect: rect, xRadius: thinWidth / 2, yRadius: thinWidth / 2).fill()
+    }
+
+    override func drawKnobSlot(in slotRect: NSRect, highlight flag: Bool) {
+        // No visible track — the row content already reads as the scroll area.
+    }
+}
+
+/// SwiftUI owns the scroll views behind List and ScrollView, so the scroller
+/// swap has to happen after the view lands in the window: this probe climbs
+/// its ancestor chain to find the enclosing NSScrollView. The hierarchy can
+/// still be under construction on the first pass, hence the retries.
+private struct SubtleScrollbarInstaller: NSViewRepresentable {
+    func makeNSView(context: Context) -> SubtleScrollbarProbeView {
+        SubtleScrollbarProbeView()
+    }
+
+    func updateNSView(_ nsView: SubtleScrollbarProbeView, context: Context) {}
+}
+
+private final class SubtleScrollbarProbeView: NSView {
+    override func viewDidMoveToWindow() {
+        guard window != nil else { return }
+        for delay in [0.0, 0.1, 0.5, 1.5] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                self?.installSubtleScroller()
+            }
+        }
+    }
+
+    private func installSubtleScroller() {
+        var current = superview
+        while let view = current {
+            if let scrollView = view as? NSScrollView, !(scrollView.verticalScroller is SubtleScroller) {
+                let replacement = SubtleScroller()
+                if let old = scrollView.verticalScroller {
+                    replacement.doubleValue = old.doubleValue
+                    replacement.knobProportion = old.knobProportion
+                    replacement.target = old.target
+                    replacement.action = old.action
+                }
+                scrollView.hasVerticalScroller = true
+                scrollView.autohidesScrollers = false
+                scrollView.verticalScroller = replacement
+                scrollView.scrollerStyle = .legacy
+                return
+            }
+            current = view.superview
+        }
+    }
+}
+
+extension View {
+    /// Gives the enclosing scroll view a slim, faint scrollbar.
+    func subtleScrollbar() -> some View {
+        background(SubtleScrollbarInstaller())
+    }
+}
+
 struct FullWidthScriptNameField: View {
     let placeholder: String
     @Binding var text: String
@@ -1028,6 +1274,9 @@ private enum InputFieldMetrics {
 struct AutoGrowingTextInput: View {
     let placeholder: String
     @Binding var text: String
+    /// Floor for the text area's height. Above the single-line height this
+    /// turns the field into a textarea-style box (used by the Note field).
+    var textAreaMinHeight: CGFloat = InputFieldMetrics.singleLineTextHeight
     @State private var dynamicHeight: CGFloat = InputFieldMetrics.singleLineTextHeight
 
     var body: some View {
@@ -1041,7 +1290,7 @@ struct AutoGrowingTextInput: View {
             }
 
             AutoGrowingTextView(text: $text, measuredHeight: $dynamicHeight)
-                .frame(height: max(InputFieldMetrics.singleLineTextHeight, dynamicHeight))
+                .frame(height: max(textAreaMinHeight, dynamicHeight))
                 .padding(.horizontal, InputFieldMetrics.horizontalPadding)
                 .padding(.vertical, InputFieldMetrics.verticalPadding)
         }
@@ -1051,7 +1300,11 @@ struct AutoGrowingTextInput: View {
             RoundedRectangle(cornerRadius: InputFieldMetrics.cornerRadius)
                 .stroke(Color.gray.opacity(InputFieldMetrics.borderOpacity), lineWidth: 1)
         )
-        .frame(minHeight: max(InputFieldMetrics.minimumHeight, dynamicHeight + (InputFieldMetrics.verticalPadding * 2)))
+        .frame(minHeight: max(
+            InputFieldMetrics.minimumHeight,
+            textAreaMinHeight + InputFieldMetrics.verticalPadding * 2,
+            dynamicHeight + (InputFieldMetrics.verticalPadding * 2)
+        ))
     }
 }
 
@@ -1188,6 +1441,7 @@ struct ScriptFormView: View {
     @State private var workingDirectory: String = ""
     @State private var isAutoStart: Bool = false
     @State private var killCommand: String = ""
+    @State private var note: String = ""
     @State private var schedule = ScriptSchedule()
 
     var body: some View {
@@ -1245,6 +1499,19 @@ struct ScriptFormView: View {
                         }
                     }
                 }
+
+                Section("Note") {
+                    VStack(alignment: .leading, spacing: 8) {
+                        AutoGrowingTextInput(
+                            placeholder: "Notes about this script",
+                            text: $note,
+                            textAreaMinHeight: 88
+                        )
+                        Text("Optional: what it does, how to use it, caveats…")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
+                }
             }
             .formStyle(.grouped)
             .background(Color.white)
@@ -1267,6 +1534,7 @@ struct ScriptFormView: View {
                         workingDirectory: workingDirectory,
                         isAutoStart: isAutoStart,
                         killCommand: killCommand,
+                        note: note,
                         // Scripts without a schedule stay nil rather than
                         // carrying a disabled default blob around.
                         schedule: schedule.isEnabled ? schedule : nil
