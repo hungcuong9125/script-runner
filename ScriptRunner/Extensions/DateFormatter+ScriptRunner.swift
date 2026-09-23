@@ -7,9 +7,7 @@ extension DateFormatter {
         return formatter
     }()
 
-    /// Dedicated formatter for file I/O on background queues. Thread safety comes from
-    /// fileQueue (serial), NOT from having a separate instance — DateFormatter is not
-    /// thread-safe regardless. Do not call this from outside fileQueue.
+    /// fileQueue only: DateFormatter isn't thread-safe; the serial queue makes this safe.
     static let fileTime: DateFormatter = {
         let formatter = DateFormatter()
         formatter.dateFormat = "HH:mm:ss"

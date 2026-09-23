@@ -10,9 +10,7 @@ struct Script: Identifiable, Codable, Equatable, Hashable {
     var note: String
     var createdAt: Date
     var updatedAt: Date
-    /// Optional on purpose: Swift's synthesized decoder ignores property default
-    /// values, so a non-optional field here would make every previously saved
-    /// script fail to decode and silently disappear from the list.
+    /// Optional because synthesized decoding ignores defaults; older saved scripts would fail to decode.
     var schedule: ScriptSchedule?
 
     init(
@@ -37,11 +35,7 @@ struct Script: Identifiable, Codable, Equatable, Hashable {
         self.schedule = schedule
     }
 
-    /// The synthesized decoder ignores property default values, so a `note`
-    /// key absent from data saved by older builds (or older exports) would
-    /// fail the whole decode and wipe the script list. Decode every field
-    /// explicitly and fall back to the default for the ones older data lacks.
-    /// The matching `encode(to:)` stays synthesized.
+    /// Decoded explicitly so keys missing from older data fall back to defaults.
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
 

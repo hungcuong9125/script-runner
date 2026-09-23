@@ -18,8 +18,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
     private func configureNotifications() {
         let center = UNUserNotificationCenter.current()
         center.delegate = self
-        // Without this the authorization status stays `.notDetermined`, and every
-        // crash or scheduled-run notification is silently dropped before delivery.
+        // Without this, crash and schedule notifications are silently dropped.
         center.requestAuthorization(options: [.alert, .sound]) { _, error in
             guard let error else { return }
             print("Notification authorization failed: \(error.localizedDescription)")
@@ -38,9 +37,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
     private func startAutoStartScripts() {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
             ScriptManager.shared.startAutoStartScripts()
-            // Started after auto-start so a script that is both auto-started and
-            // owed a catch-up run is already running, and the overlap policy
-            // decides what happens rather than launching it twice.
+            // After auto-start so an auto-started script owed a catch-up run isn't launched twice.
             SchedulerService.shared.start(manager: ScriptManager.shared)
         }
     }

@@ -39,9 +39,7 @@ enum ScheduleFrequency: String, Codable, CaseIterable, Identifiable {
         }
     }
 
-    /// Weekly and monthly always repeat once per period — only the shorter
-    /// frequencies expose an "every N" interval, which keeps the calendar math
-    /// free of anchor drift across DST and variable-length months.
+    /// Only shorter frequencies have an interval; weekly/monthly repeat every period to avoid drift.
     var supportsInterval: Bool {
         switch self {
         case .minutely, .hourly, .daily: return true
@@ -87,10 +85,8 @@ enum ScheduledRunOutcome: String, Codable, Equatable {
     }
 }
 
-/// Bookkeeping the scheduler writes after every fire. Stored under its own
-/// UserDefaults key rather than inside `Script`, so a scheduled run never
-/// rewrites the script array — which would bump `updatedAt` and re-publish
-/// `ScriptManager.scripts`, feeding the scheduler's own change observer.
+/// Scheduler bookkeeping, stored under its own UserDefaults key so a run never
+/// rewrites `scripts` and re-triggers the scheduler's change observer.
 struct ScheduleRuntimeState: Codable, Equatable {
     var lastRunAt: Date?
     var lastOutcome: ScheduledRunOutcome?
@@ -101,9 +97,7 @@ struct ScheduleRuntimeState: Codable, Equatable {
     }
 }
 
-/// User-configured schedule for a script. Runtime bookkeeping (last run time,
-/// last outcome) deliberately lives in `ScheduleRuntimeState`, not here, so
-/// firing a schedule never rewrites the persisted `Script` array.
+/// User-configured schedule; runtime bookkeeping lives in `ScheduleRuntimeState`.
 struct ScriptSchedule: Codable, Equatable, Hashable {
 
     /// Sentinel for `dayOfMonth` meaning "whatever the last day of that month is".
@@ -147,9 +141,7 @@ struct ScriptSchedule: Codable, Equatable, Hashable {
         self.anchorDate = anchorDate
     }
 
-    // Hand-written so a schedule saved by an older build — or a future build that
-    // gains another field — still decodes instead of throwing `keyNotFound`.
-    // Swift's synthesized decoder ignores property default values.
+    // Hand-written so older or newer saved schedules decode with defaults instead of throwing.
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let fallback = ScriptSchedule()
@@ -168,8 +160,7 @@ struct ScriptSchedule: Codable, Equatable, Hashable {
         self = normalized()
     }
 
-    /// Clamps every field into a range the calculator can actually satisfy, so
-    /// hand-edited or corrupted JSON can never produce a schedule that never fires.
+    /// Clamps fields to satisfiable ranges so corrupted JSON can't yield a schedule that never fires.
     func normalized() -> ScriptSchedule {
         var copy = self
         copy.interval = min(max(interval, 1), frequency.maxInterval)

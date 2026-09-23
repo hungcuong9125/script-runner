@@ -1,14 +1,10 @@
 import Foundation
 
-/// Pure calendar math for schedules — no state, no singletons, no side effects,
-/// so every branch is unit-testable against a fixed calendar and time zone.
-///
-/// All date arithmetic goes through `Calendar`. Adding raw seconds would drift
-/// across daylight-saving transitions and break on months of differing length.
+/// Pure calendar math for schedules. All arithmetic goes through `Calendar`
+/// so results stay correct across DST and variable-length months.
 enum ScheduleCalculator {
 
-    /// Upper bound on candidate iteration so a pathological schedule can never spin.
-    /// 512 months ≈ 42 years — far past any real "next run".
+    /// Iteration cap (512 months ≈ 42 years) so a pathological schedule can't spin.
     private static let maxIterations = 512
 
     // MARK: - Next fire date
@@ -112,8 +108,7 @@ enum ScheduleCalculator {
                 to: anchorDay
             ) else { return nil }
 
-            // `.nextTime` resolves wall-clock times that do not exist on a
-            // spring-forward day to the next time that does.
+            // `.nextTime` maps wall-clock times skipped by spring-forward to the next valid time.
             guard let candidate = calendar.date(
                 bySettingHour: schedule.hour,
                 minute: schedule.minute,
@@ -159,8 +154,7 @@ enum ScheduleCalculator {
         return earliest
     }
 
-    /// Walks month by month rather than using `nextDate(matching:)` so that
-    /// "last day of month" and "skip months without day 31" are both explicit.
+    /// Walks month by month so "last day" and "skip months without day N" stay explicit.
     private static func nextMonthly(
         _ schedule: ScriptSchedule,
         after date: Date,
@@ -206,9 +200,8 @@ enum ScheduleCalculator {
 
     // MARK: - Missed runs
 
-    /// The fire time a schedule should have hit between `reference` and `now`,
-    /// or nil when nothing was missed. Only the *earliest* missed slot is
-    /// returned — a machine asleep for a week owes one catch-up run, not 500.
+    /// The earliest fire time missed between `reference` and `now`, or nil;
+    /// a long outage owes a single catch-up run.
     static func missedFireDate(
         for schedule: ScriptSchedule,
         since reference: Date,
@@ -265,8 +258,7 @@ enum ScheduleCalculator {
         return symbols[weekday - 1]
     }
 
-    /// Weekdays sorted by the calendar's own first day of week, so a locale
-    /// starting on Monday does not render "Sun, Mon, Tue".
+    /// Weekdays in the calendar's first-day-of-week order.
     static func orderedWeekdays(_ weekdays: Set<Int>, calendar: Calendar = .current) -> [Int] {
         let first = calendar.firstWeekday
         return weekdays.sorted { lhs, rhs in

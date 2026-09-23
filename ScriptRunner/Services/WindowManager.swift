@@ -40,8 +40,7 @@ class WindowManager {
             defer: false
         )
 
-        // Follows the app's display name so a renamed copy (e.g. a test build
-        // side by side with the installed app) is distinguishable by title.
+        // Uses the display name so a renamed test build is distinguishable by title.
         window.title = (Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String)
             ?? (Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String)
             ?? "ScriptRunner"
@@ -61,7 +60,6 @@ class WindowManager {
 
         showDockIcon()
 
-        // Show window first
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
 
@@ -79,7 +77,6 @@ class WindowManager {
             let x = screenFrame.origin.x + (screenFrame.width - windowFrame.width) / 2
             let y = screenFrame.origin.y + (screenFrame.height - windowFrame.height) / 2
 
-            // Set frame without changing size, but moving to calculated center
             window.setFrameOrigin(NSPoint(x: x, y: y))
         } else {
             window.center()

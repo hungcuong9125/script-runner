@@ -196,51 +196,29 @@ struct ScriptsTabView: View {
     var onViewLog: (Script) -> Void
     @AppStorage("scripts.detailPanelWidth") private var detailPanelWidth: Double = 360
 
-    /// Detail width at the moment the divider drag began, so each drag is
-    /// applied to a fixed origin instead of accumulating rounding error.
+    /// Width when the drag began, so each drag applies to a fixed origin.
     @State private var dragStartWidth: Double?
-    /// Live width while a drag is in progress. Deliberately not @AppStorage:
-    /// writing UserDefaults on every mouse event is a cfprefsd round trip that
-    /// also invalidates every observer of the key, and at the rate drag events
-    /// arrive that is a major source of drag stutter. The final width is
-    /// committed once, when the drag ends.
+    /// Live width during a drag. Not @AppStorage: writing UserDefaults on every
+    /// mouse event makes the drag stutter; the width is committed when it ends.
     @State private var dragLiveWidth: Double?
 
     private let defaultDetailWidth: Double = 360
-    /// Stable coordinate space the divider drag is measured in. The divider
-    /// itself moves under the pointer while dragging, so measuring in its own
-    /// (.local) space makes every event's translation pick up the divider's own
-    /// displacement — the width chases a moving frame and jitters sideways.
+    /// Fixed coordinate space for the divider drag; the divider's own space moves
+    /// under the pointer and makes the width jitter.
     private static let splitSpaceName = "ScriptsTabView.splitSpace"
     private let minListWidth: CGFloat = 300
     private let minDetailWidth: CGFloat = 350
     private let dividerWidth: CGFloat = 1
     private let dividerGrabWidth: CGFloat = 9
 
-    // A plain HStack with an explicitly sized detail pane, not an HSplitView.
-    //
-    // HSplitView owns the divider position itself and re-derives it from each
-    // pane's ideal width whenever a pane's view identity changes. Selecting a
-    // script swaps the pane between the placeholder, ScriptFormView and
-    // ScriptDetailView — and ScriptDetailView additionally carries `.id(script.id)`
-    // — so every click rebuilt that subtree and the divider snapped back.
-    // Here the width is state we own, so a content swap cannot move it.
-    //
-    // Both panes are Equatable and marked `.equatable()`. A drag event only
-    // changes the pane widths, but re-rendering this container would normally
-    // also re-render every pane body: views with closure properties can never
-    // compare equal, so SwiftUI would re-diff the whole List and the whole
-    // detail pane on every mouse event. The custom `==` implementations let
-    // SwiftUI skip those bodies entirely during a drag, leaving only the cheap
-    // frame re-layout. Updates that go through scriptManager's @Published
-    // properties invalidate the panes directly and bypass `==`, so data never
-    // goes stale.
+    // A plain HStack, not HSplitView: HSplitView resets the divider whenever a
+    // pane's view identity changes, e.g. when selecting a script.
+    // Both panes are `.equatable()` so drag events skip their bodies;
+    // scriptManager publishes still invalidate them directly.
     var body: some View {
         GeometryReader { geometry in
             let currentWidth = dragLiveWidth ?? detailPanelWidth
-            // Rounded so the hairline divider and pane edges sit on whole
-            // points — sub-pixel widths make the 1pt line shimmer sideways
-            // while dragging.
+            // Whole-point widths keep the hairline divider from shimmering during a drag.
             let detailWidth = clampedDetailWidth(currentWidth, totalWidth: geometry.size.width).rounded()
 
             HStack(spacing: 0) {
@@ -263,8 +241,7 @@ struct ScriptsTabView: View {
 
                 resizeDivider(totalWidth: geometry.size.width)
 
-                // Made greedy first, then pinned: the inner frame guarantees the
-                // pane's content fills the pinned width instead of centring in it.
+                // Greedy, then pinned, so content fills the pinned width instead of centring.
                 ScriptDetailPane(
                     isAddingScript: isAddingScript,
                     selectedScriptId: selectedScriptId,
@@ -292,10 +269,7 @@ struct ScriptsTabView: View {
             .frame(width: dividerWidth)
             .frame(maxHeight: .infinity)
             .overlay {
-                // Invisible strip wider than the hairline, so the divider is
-                // grabbable without pixel-hunting. Double-click restores the
-                // default width; the drags in between never move the width, so
-                // the two gestures don't fight.
+                // Wide invisible hit strip for the divider; double-click restores the default width.
                 Color.clear
                     .frame(width: dividerGrabWidth)
                     .contentShape(Rectangle())
@@ -310,11 +284,8 @@ struct ScriptsTabView: View {
                             .onChanged { value in
                                 let origin = dragStartWidth ?? detailPanelWidth
                                 dragStartWidth = origin
-                                // startLocation and location are both taken in
-                                // the container's coordinate space, which never
-                                // moves — the pointer can't chase the divider.
-                                // The detail pane is on the trailing side, so
-                                // dragging left widens it.
+                                // Measured in the fixed container space so the pointer can't chase the
+                                // divider. The detail pane is trailing, so dragging left widens it.
                                 let draggedLeft = Double(value.startLocation.x - value.location.x)
                                 dragLiveWidth = clampedDetailWidth(
                                     origin + draggedLeft,
@@ -333,10 +304,7 @@ struct ScriptsTabView: View {
             .help("Drag to resize. Double-click to reset.")
     }
 
-    /// Keeps the pane inside the space actually available.
-    ///
-    /// Applied at render time and not written back to storage, so temporarily
-    /// narrowing the window does not destroy the user's saved width.
+    /// Clamps the pane to the available space at render time, keeping the saved width.
     private func clampedDetailWidth(_ proposed: Double, totalWidth: CGFloat) -> Double {
         let available = Double(totalWidth - minListWidth - dividerWidth)
         let upperBound = max(available, Double(minDetailWidth))
@@ -344,12 +312,8 @@ struct ScriptsTabView: View {
     }
 }
 
-/// Left pane of the Scripts tab: the list, its toolbar and the action buttons.
-///
-/// Equatable so divider drags skip re-rendering the list rows (see
-/// ScriptsTabView). `selectedScriptId` is the only input that can change
-/// without a scriptManager publish; scripts, statuses and logs all arrive via
-/// the environment object, whose changes invalidate this view directly.
+/// Left pane of the Scripts tab. Equatable so divider drags skip row re-renders;
+/// only `selectedScriptId` changes without a scriptManager publish.
 struct ScriptsListPane: View, Equatable {
     static func == (lhs: ScriptsListPane, rhs: ScriptsListPane) -> Bool {
         lhs.selectedScriptId == rhs.selectedScriptId
@@ -357,8 +321,7 @@ struct ScriptsListPane: View, Equatable {
 
     @EnvironmentObject var scriptManager: ScriptManager
     let selectedScriptId: UUID?
-    /// Selects a script, or clears the selection with nil (swipe-delete of the
-    /// selected row).
+    /// Selects a script; nil clears the selection.
     let onSelect: (UUID?) -> Void
     let onAddScript: () -> Void
     let onViewLog: (Script) -> Void
@@ -380,11 +343,7 @@ struct ScriptsListPane: View, Equatable {
             if scriptManager.scripts.isEmpty {
                 emptyStateView
             } else {
-                // A ScrollView + LazyVStack instead of List: List is backed by
-                // NSTableView, whose relayout on every width change made the
-                // divider drag stutter. Rows keep the inset-list look with
-                // manual selection background and separators; right-click
-                // replaces List's swipe-to-delete.
+                // ScrollView + LazyVStack, not List: List's NSTableView relayout made the divider drag stutter.
                 ScrollView {
                     LazyVStack(spacing: 0) {
                         ForEach(scriptManager.scripts) { script in
@@ -412,8 +371,7 @@ struct ScriptsListPane: View, Equatable {
                                 .padding(.leading, 26)
                         }
                     }
-                    // Lives inside the scroll content, where the ancestor walk
-                    // can actually reach the enclosing NSScrollView.
+                    // Inside the scroll content so the ancestor walk can reach the NSScrollView.
                     .subtleScrollbar()
                 }
             }
@@ -471,13 +429,8 @@ struct ScriptsListPane: View, Equatable {
     }
 }
 
-/// Right pane of the Scripts tab: the add form, the detail view or the empty
-/// placeholder, depending on the current selection.
-///
-/// Equatable for the same reason as ScriptsListPane (see ScriptsTabView);
-/// `isAddingScript` and `selectedScriptId` are the only inputs that change
-/// without a scriptManager publish. The callbacks are ignored by `==` because
-/// they always target the same underlying state in the owner.
+/// Right pane of the Scripts tab: add form, detail view or placeholder. Equatable
+/// like ScriptsListPane; callbacks are ignored by `==`.
 struct ScriptDetailPane: View, Equatable {
     static func == (lhs: ScriptDetailPane, rhs: ScriptDetailPane) -> Bool {
         lhs.isAddingScript == rhs.isAddingScript
@@ -1095,8 +1048,7 @@ struct ScriptDetailView: View {
         updated.isAutoStart = editIsAutoStart
         updated.killCommand = editKillCommand
         updated.note = editNote
-        // Once a script has ever had a schedule, keep the configuration after it
-        // is switched off so re-enabling restores the previous settings.
+        // Keep a switched-off schedule's config so re-enabling restores it.
         updated.schedule = (editSchedule.isEnabled || script.schedule != nil) ? editSchedule : nil
         onSave(updated)
         isEditing = false
@@ -1168,17 +1120,14 @@ struct CopyButton: View {
 
 // MARK: - Subtle Scrollbar
 
-/// A slim, faint replacement for the stock scrollbar next to the divider: the
-/// system knob is wide and dark, which visually crowds the list rows and the
-/// resize divider.
+/// Slim, faint scrollbar replacing the wide, dark system knob next to the divider.
 final class SubtleScroller: NSScroller {
     override class func scrollerWidth(for controlSize: NSControl.ControlSize, scrollerStyle: NSScroller.Style) -> CGFloat {
         6
     }
 
     override func drawKnob() {
-        // Skip entirely when the content fits — a full-height faint line would
-        // read as a second divider.
+        // Skip when content fits; a full-height line would read as a second divider.
         guard knobProportion < 1 else { return }
         let fullKnob = rect(for: .knob)
         guard fullKnob.height > 2 else { return }
@@ -1199,10 +1148,8 @@ final class SubtleScroller: NSScroller {
     }
 }
 
-/// SwiftUI owns the scroll views behind List and ScrollView, so the scroller
-/// swap has to happen after the view lands in the window: this probe climbs
-/// its ancestor chain to find the enclosing NSScrollView. The hierarchy can
-/// still be under construction on the first pass, hence the retries.
+/// Climbs ancestors after the view lands in the window to find the NSScrollView,
+/// retrying while the hierarchy is still being built.
 private struct SubtleScrollbarInstaller: NSViewRepresentable {
     func makeNSView(context: Context) -> SubtleScrollbarProbeView {
         SubtleScrollbarProbeView()
@@ -1274,8 +1221,7 @@ private enum InputFieldMetrics {
 struct AutoGrowingTextInput: View {
     let placeholder: String
     @Binding var text: String
-    /// Floor for the text area's height. Above the single-line height this
-    /// turns the field into a textarea-style box (used by the Note field).
+    /// Minimum text area height; above one line it becomes a textarea-style box.
     var textAreaMinHeight: CGFloat = InputFieldMetrics.singleLineTextHeight
     @State private var dynamicHeight: CGFloat = InputFieldMetrics.singleLineTextHeight
 
@@ -1535,8 +1481,7 @@ struct ScriptFormView: View {
                         isAutoStart: isAutoStart,
                         killCommand: killCommand,
                         note: note,
-                        // Scripts without a schedule stay nil rather than
-                        // carrying a disabled default blob around.
+                        // Scripts without a schedule stay nil instead of storing a disabled default.
                         schedule: schedule.isEnabled ? schedule : nil
                     )
                     onSave(script)
@@ -1784,7 +1729,6 @@ struct LogsTabView: View {
 
     private func openLogFile(for script: Script) {
         let path = scriptManager.logFilePath(for: script)
-        // Create the file if it doesn't exist
         if !FileManager.default.fileExists(atPath: path) {
             let dir = (path as NSString).deletingLastPathComponent
             try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)

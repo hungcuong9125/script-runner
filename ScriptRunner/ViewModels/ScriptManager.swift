@@ -2,10 +2,8 @@ import Foundation
 import Combine
 import UserNotifications
 
-// Not annotated @MainActor because ShellExecutor.execute() runs termination handlers
-// that dispatch to DispatchQueue.main, and terminateAllScriptsForAppExit accesses state
-// from the main thread (AppKit's applicationWillTerminate). All @Published mutations
-// happen via DispatchQueue.main.async or from main-thread callers.
+// Not @MainActor; all @Published mutations happen on the main thread,
+// via DispatchQueue.main.async or main-thread callers.
 class ScriptManager: ObservableObject {
     static let shared = ScriptManager()
 
@@ -33,21 +31,18 @@ class ScriptManager: ObservableObject {
     private static let unsafeFileNameChars = CharacterSet(charactersIn: "/:\\?*\"<>| ")
 
     static func sanitizeFileName(_ name: String) -> String {
-        // Empty components are dropped so a run of unsafe characters ("a<>b",
-        // "a  b") collapses to a single separator instead of "a--b".
+        // Drop empty components so runs of unsafe characters collapse to one separator.
         return name
             .components(separatedBy: unsafeFileNameChars)
             .filter { !$0.isEmpty }
             .joined(separator: "-")
     }
 
-    /// Log paths written by older builds, newest scheme first. Used to migrate a
-    /// script's existing log file when the naming scheme changes.
+    /// Log paths from older naming schemes, newest first, for migrating existing logs.
     static func legacyLogFilePaths(for script: Script) -> [String] {
         let suffix = "\(script.id.uuidString.prefix(8)).log"
 
-        // Pre-collapse sanitizer: kept every empty component, so unsafe runs
-        // produced repeated separators.
+        // Pre-collapse sanitizer: kept empty components, repeating separators.
         let uncollapsed = script.name
             .components(separatedBy: unsafeFileNameChars)
             .joined(separator: "-")
@@ -115,10 +110,7 @@ class ScriptManager: ObservableObject {
         saveScripts()
     }
 
-    /// Re-anchors a schedule that arrives from a copy or an import.
-    ///
-    /// Keeping the original anchor would make the scheduler read every slot
-    /// since then as a missed run and fire the script the moment it appears.
+    /// Re-anchors a copied or imported schedule so past slots aren't treated as missed runs.
     static func reanchoredSchedule(_ schedule: ScriptSchedule?, now: Date = Date()) -> ScriptSchedule? {
         guard var schedule, schedule.isEnabled else { return schedule }
         schedule.anchorDate = now
@@ -322,8 +314,7 @@ class ScriptManager: ObservableObject {
                     }
 
                     if self.handles[scriptId]?.isRunning == true {
-                        // A new main process started after the kill command began
-                        // don't overwrite its .running status
+                        // A new process started after the kill began; keep its .running status.
                     } else {
                         self.statuses[scriptId] = .stopped
                     }
@@ -343,8 +334,7 @@ class ScriptManager: ObservableObject {
         }
     }
 
-    /// Entry point for `SchedulerService`. Lives here because status, handles
-    /// and log stores are all owned by the manager.
+    /// Entry point for `SchedulerService`; the manager owns status, handles and logs.
     @discardableResult
     func runScheduled(_ script: Script, policy: ScheduleOverlapPolicy) -> ScheduledRunOutcome {
         let logStore = logStore(for: script)

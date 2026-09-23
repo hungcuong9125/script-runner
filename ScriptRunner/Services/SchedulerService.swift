@@ -3,11 +3,8 @@ import Combine
 import Foundation
 import UserNotifications
 
-/// Drives scheduled script runs from a single timer.
-///
-/// Everything runs on the main queue: `ScriptManager` deliberately is not
-/// `@MainActor` and mutates its published state from the main thread, so the
-/// scheduler stays on the same thread rather than adding a second writer.
+/// Drives scheduled runs from a single timer on the main queue, the same thread
+/// `ScriptManager` mutates its published state on.
 final class SchedulerService: ObservableObject {
 
     static let shared = SchedulerService()
@@ -16,17 +13,14 @@ final class SchedulerService: ObservableObject {
     static let notifyDefaultsKey = "scheduler.notifyOnRun"
     private static let runtimeStateDefaultsKey = "ScriptRunner.scheduleState"
 
-    /// The timer never sleeps longer than this even when the next run is days
-    /// away, so wall-clock drift, timer coalescing and any missed system
-    /// notification self-correct within a minute.
+    /// Max timer sleep, so clock drift, coalescing and missed notifications self-correct within a minute.
     private static let maxSleepInterval: TimeInterval = 60
     private static let minSleepInterval: TimeInterval = 1
 
     /// Pending fire time per script — what the timer is actually waiting for.
     @Published private(set) var nextFireDates: [UUID: Date] = [:]
 
-    /// Persisted bookkeeping from previous runs. Published so schedule details
-    /// in the UI refresh when a run happens.
+    /// Persisted run bookkeeping; published so schedule details refresh after a run.
     @Published private(set) var runtimeStates: [UUID: ScheduleRuntimeState] = [:]
 
     @Published var isEnabled: Bool {
@@ -50,8 +44,7 @@ final class SchedulerService: ObservableObject {
     private var observers: [NSObjectProtocol] = []
     private var activity: NSObjectProtocol?
 
-    /// Last seen schedule per script, used to detect edits so a changed
-    /// schedule drops its stale pending fire date instead of honouring it.
+    /// Last seen schedule per script, so an edit drops its stale pending fire date.
     private var knownSchedules: [UUID: ScriptSchedule] = [:]
 
     private init() {
@@ -90,8 +83,7 @@ final class SchedulerService: ObservableObject {
         endActivity()
     }
 
-    /// Discards every pending fire date and recomputes from scratch. Used when
-    /// the clock or time zone moves, which invalidates previously computed dates.
+    /// Recomputes every pending fire date after a clock or time zone change.
     func reschedule() {
         nextFireDates.removeAll()
         evaluate(now: Date())
@@ -147,9 +139,7 @@ final class SchedulerService: ObservableObject {
     private func observeSystemEvents() {
         guard observers.isEmpty else { return }
 
-        // Timers do not fire while the machine is asleep; on wake, any pending
-        // date already in the past is due and runs immediately — exactly once,
-        // no matter how long the machine slept.
+        // Timers don't fire during sleep; on wake a past-due date runs once, however long the sleep.
         observers.append(
             NSWorkspace.shared.notificationCenter.addObserver(
                 forName: NSWorkspace.didWakeNotification,
@@ -200,8 +190,7 @@ final class SchedulerService: ObservableObject {
             var pending = nextFireDates[script.id]
                 ?? initialFireDate(for: script, schedule: schedule, now: now)
 
-            // At most one run per evaluation: a week of downtime on a
-            // 15-minute schedule owes one catch-up run, not six hundred.
+            // At most one run per evaluation, so long downtime owes one catch-up run.
             if let candidate = pending, candidate <= now {
                 due.append(script)
                 pending = ScheduleCalculator.nextFireDate(for: schedule, after: now)
@@ -210,8 +199,7 @@ final class SchedulerService: ObservableObject {
             updated[script.id] = pending
         }
 
-        // Assigned only on a real change — evaluation runs at least once a
-        // minute and an unconditional write would re-render every script row.
+        // Assign only on change; evaluation runs every minute and would re-render every row.
         if updated != nextFireDates {
             nextFireDates = updated
         }
@@ -223,12 +211,10 @@ final class SchedulerService: ObservableObject {
         armTimer(now: now)
     }
 
-    /// The first fire date for a script the scheduler is not yet tracking —
-    /// a missed slot when catch-up is on, otherwise the next slot from now.
+    /// First fire date for an untracked script: a missed slot if catch-up is on, else the next slot.
     private func initialFireDate(for script: Script, schedule: ScriptSchedule, now: Date) -> Date? {
         if schedule.catchUpMissed {
-            // Fall back to the anchor so a schedule created before the app was
-            // quit still counts as having a slot to miss.
+            // Fall back to the anchor so a schedule created before quitting can still miss a slot.
             let reference = runtimeStates[script.id]?.lastRunAt ?? schedule.anchorDate
             if let reference,
                let missed = ScheduleCalculator.missedFireDate(for: schedule, since: reference, now: now) {
@@ -243,8 +229,7 @@ final class SchedulerService: ObservableObject {
 
         let outcome = manager.runScheduled(script, policy: script.effectiveSchedule.overlapPolicy)
 
-        // The slot is consumed even when the run was skipped, otherwise the
-        // same missed slot would be replayed on the next evaluation.
+        // Consume the slot even if skipped, or it would replay on the next evaluation.
         runtimeStates[script.id] = ScheduleRuntimeState(lastRunAt: now, lastOutcome: outcome)
         saveRuntimeStates()
 
@@ -290,8 +275,7 @@ final class SchedulerService: ObservableObject {
 
     private func beginActivity() {
         guard activity == nil else { return }
-        // Prevents App Nap from throttling the timer while still letting the
-        // machine sleep normally.
+        // Stops App Nap throttling the timer without preventing system sleep.
         activity = ProcessInfo.processInfo.beginActivity(
             options: [.userInitiatedAllowingIdleSystemSleep, .automaticTerminationDisabled],
             reason: "Waiting to run scheduled scripts"

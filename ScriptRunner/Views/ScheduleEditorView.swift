@@ -1,14 +1,12 @@
 import SwiftUI
 
-/// Schedule controls shared by the "New Script" form and the edit form, so the
-/// two never drift apart. Renders bare rows — the caller supplies the `Section`.
+/// Schedule rows shared by the new and edit forms; the caller supplies the `Section`.
 struct ScheduleEditorView: View {
     @Binding var schedule: ScriptSchedule
 
     private var calendar: Calendar { .current }
 
-    // Rows are emitted straight into the enclosing Form section rather than
-    // wrapped in a stack, so each control lays out as a native grouped row.
+    // Rows go straight into the Form section so each lays out as a native grouped row.
     var body: some View {
         Toggle("Run on a schedule", isOn: enabledBinding)
 
@@ -155,8 +153,7 @@ struct ScheduleEditorView: View {
             get: { schedule.isEnabled },
             set: { newValue in
                 schedule.isEnabled = newValue
-                // Re-anchoring on enable stops a schedule that was switched off
-                // months ago from claiming a huge backlog of missed runs.
+                // Re-anchor on enable so a long-disabled schedule doesn't claim a backlog of missed runs.
                 if newValue {
                     resetAnchor()
                 }
