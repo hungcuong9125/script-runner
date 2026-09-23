@@ -211,7 +211,6 @@ struct QuickScriptRow: View {
 
                     Text(script.name)
                         .font(.system(size: 13))
-                        .foregroundColor(.accentColor)
                         .lineLimit(1)
                         .truncationMode(.tail)
                         .frame(maxWidth: .infinity, alignment: .leading)
