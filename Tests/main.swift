@@ -12,6 +12,9 @@ runLogStoreTests()
 print("")
 runScheduleTests()
 
+print("")
+runAppearanceTests()
+
 print("\n=== Results: \(passed) passed, \(failed) failed ===\n")
 
 if failed > 0 {

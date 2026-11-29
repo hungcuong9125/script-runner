@@ -92,7 +92,7 @@ struct MainWindowView: View {
             Spacer()
         }
         .padding(.vertical, 12)
-        .background(Color.white)
+        .background(Color.appWindowBackground)
     }
 
     private var tabContent: some View {
@@ -251,7 +251,7 @@ struct ScriptsTabView: View {
                 )
                 .equatable()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Color.white)
+                .background(Color.appWindowBackground)
                 .frame(width: detailWidth)
             }
             .coordinateSpace(name: Self.splitSpaceName)
@@ -973,7 +973,7 @@ struct ScriptDetailView: View {
             }
         }
         .formStyle(.grouped)
-        .background(Color.white)
+        .background(Color.appWindowBackground)
     }
 
     private var footerView: some View {
@@ -1460,7 +1460,7 @@ struct ScriptFormView: View {
                 }
             }
             .formStyle(.grouped)
-            .background(Color.white)
+            .background(Color.appWindowBackground)
 
             Divider()
 
@@ -1789,6 +1789,7 @@ struct LogContentView: View {
 struct SettingsTabView: View {
     @EnvironmentObject var scriptManager: ScriptManager
     @ObservedObject private var scheduler = SchedulerService.shared
+    @AppStorage(AppAppearance.storageKey) private var appearanceSelection = AppAppearance.system.rawValue
     @State private var showingExportSuccess = false
     @State private var showingImportError = false
     @State private var importErrorMessage = ""
@@ -1811,6 +1812,22 @@ struct SettingsTabView: View {
 
     var body: some View {
         Form {
+            Section("Appearance") {
+                Picker("Theme", selection: $appearanceSelection) {
+                    ForEach(AppAppearance.allCases) { mode in
+                        Text(mode.displayName).tag(mode.rawValue)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .onChange(of: appearanceSelection) { _, newValue in
+                    AppAppearance.apply(.resolve(rawValue: newValue))
+                }
+
+                Text("System follows this Mac's Light/Dark Mode setting automatically.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+
             Section("Statistics") {
                 LabeledContent("Total Scripts") {
                     Text("\(scriptManager.scripts.count)")
@@ -1886,7 +1903,7 @@ struct SettingsTabView: View {
         }
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
-        .background(Color.white)
+        .background(Color.appWindowBackground)
         .padding()
         .alert("Export Successful", isPresented: $showingExportSuccess) {
             Button("OK", role: .cancel) {}
@@ -1960,7 +1977,7 @@ struct SelectableLogView: NSViewRepresentable {
         scrollView.hasHorizontalScroller = false
         scrollView.autohidesScrollers = true
         scrollView.drawsBackground = true
-        scrollView.backgroundColor = .white
+        scrollView.backgroundColor = .appTextBackground
         scrollView.borderType = .noBorder
 
         let textView = NSTextView()

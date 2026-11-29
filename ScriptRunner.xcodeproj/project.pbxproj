@@ -23,6 +23,8 @@
 		017 /* ScheduleCalculator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 119 /* ScheduleCalculator.swift */; };
 		018 /* SchedulerService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 120 /* SchedulerService.swift */; };
 		019 /* ScheduleEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 121 /* ScheduleEditorView.swift */; };
+		020 /* AppAppearance.swift in Sources */ = {isa = PBXBuildFile; fileRef = 122 /* AppAppearance.swift */; };
+		021 /* Color+ScriptRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 123 /* Color+ScriptRunner.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -45,6 +47,8 @@
 		119 /* ScheduleCalculator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleCalculator.swift; sourceTree = "<group>"; };
 		120 /* SchedulerService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SchedulerService.swift; sourceTree = "<group>"; };
 		121 /* ScheduleEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleEditorView.swift; sourceTree = "<group>"; };
+		122 /* AppAppearance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppAppearance.swift; sourceTree = "<group>"; };
+		123 /* Color+ScriptRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Color+ScriptRunner.swift"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -97,6 +101,7 @@
 				103 /* Script.swift */,
 				118 /* ScriptSchedule.swift */,
 				104 /* LogEntry.swift */,
+				122 /* AppAppearance.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -135,6 +140,7 @@
 			children = (
 				116 /* Cursor.swift */,
 				117 /* DateFormatter+ScriptRunner.swift */,
+				123 /* Color+ScriptRunner.swift */,
 			);
 			path = Extensions;
 			sourceTree = "<group>";
@@ -223,6 +229,8 @@
 				017 /* ScheduleCalculator.swift in Sources */,
 				018 /* SchedulerService.swift in Sources */,
 				019 /* ScheduleEditorView.swift in Sources */,
+				020 /* AppAppearance.swift in Sources */,
+				021 /* Color+ScriptRunner.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
