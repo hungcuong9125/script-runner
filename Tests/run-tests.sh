@@ -16,6 +16,7 @@ SOURCES=(
   "$ROOT/ScriptRunner/Models/Script.swift"
   "$ROOT/ScriptRunner/Models/ScriptSchedule.swift"
   "$ROOT/ScriptRunner/Models/LogEntry.swift"
+  "$ROOT/ScriptRunner/Models/AppAppearance.swift"
   "$ROOT/ScriptRunner/Services/ShellExecutor.swift"
   "$ROOT/ScriptRunner/Services/ScheduleCalculator.swift"
   "$ROOT/ScriptRunner/ViewModels/ScriptManager.swift"
@@ -28,6 +29,7 @@ TESTS=(
   "$ROOT/Tests/ScriptTests.swift"
   "$ROOT/Tests/LogStoreTests.swift"
   "$ROOT/Tests/ScheduleTests.swift"
+  "$ROOT/Tests/AppearanceTests.swift"
 )
 
 echo "Compiling test binary…"

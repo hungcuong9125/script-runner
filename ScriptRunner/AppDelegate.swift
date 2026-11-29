@@ -5,6 +5,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
+        AppAppearance.apply(.current())
         configureNotifications()
         showMainWindowOnLaunch()
         startAutoStartScripts()

@@ -1,0 +1,582 @@
+ℹ Scan size after ignores: 0MB (limit 1000MB)
+ℹ 35 files listed for scanning; left out: 23 binary/data files, 4 above 8MB (UBS_MAX_FILE_MB)
+ℹ All selected modules support contract v2; scanning source tree directly
+
+╔══════════════════════════════════════════════════════════════════════════════╗
+║  ██╗   ██╗██╗  ████████╗██╗███╗   ███╗ █████╗ ████████╗███████╗              ║
+║  ██║   ██║██║  ╚══██╔══╝██║████╗ ████║██╔══██╗╚══██╔══╝██╔════╝              ║
+║  ██║   ██║██║     ██║   ██║██╔████╔██║███████║   ██║   █████╗                ║
+║  ██║   ██║██║     ██║   ██║██║╚██╔╝██║██╔══██║   ██║   ██╔══╝                ║
+║  ╚██████╔╝███████╗██║   ██║██║ ╚═╝ ██║██║  ██║   ██║   ███████╗              ║
+║   ╚═════╝ ╚══════╝╚═╝   ╚═╝╚═╝     ╚═╝╚═╝  ╚═╝   ╚═╝   ╚══════╝              ║
+║                                                                              ║
+║  ██████╗ ██╗   ██╗ ██████╗         __       __                               ║
+║  ██╔══██╗██║   ██║██╔════╝         \ `-'"-'` /                               ║
+║  ██████╔╝██║   ██║██║  ███╗        / \_   _/ \                               ║
+║  ██╔══██╗██║   ██║██║   ██║        |  d\_/b  |                               ║
+║  ██████╔╝╚██████╔╝╚██████╔╝       .'\   V   /'.                              ║
+║  ╚═════╝  ╚═════╝  ╚═════╝        /   '-...-'   \                            ║
+║                                  | /         \ |                             ║
+║                                  \/\         /\/                             ║
+║                                  ==(||)---(||)==                             ║
+║                                                                              ║
+║  ███████╗  ██████╗   █████╗ ███╗   ██╗███╗   ██╗███████╗██████╗              ║
+║  ██╔════╝  ██╔═══╝  ██╔══██╗████╗  ██║████╗  ██║██╔════╝██╔══██╗             ║
+║  ███████╗  ██║      ███████║██╔██╗ ██║██╔██╗ ██║█████╗  ██████╔╝             ║
+║  ╚════██║  ██║      ██╔══██║██║╚██╗██║██║╚██╗██║██╔══╝  ██╔══██╗             ║
+║  ███████║  ██████╗  ██║  ██║██║ ╚████║██║ ╚████║███████╗██║  ██║             ║
+║  ╚══════╝  ╚═════╝  ╚═╝╚═╝  ╚═══╝╚═╝  ╚═══╝╚══════╝╚═╝  ╚═╝                  ║
+║                                                                              ║
+║   JS / TS • PYTHON • C / C++ • RUST • GO • JAVA • RUBY                       ║
+║   SWIFT • C# • ELIXIR                                                        ║
+║                    UBS: ULTIMATE BUG SCANNER • SARIF FUSION ☄️               ║
+║                                                                              ║
+║                                                                              ║
+║                     Night Owl QA                                             ║
+║                     “We see bugs before you do.”                             ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+UBS Meta-Runner v5.4.9  2026-09-23T01:37:36Z
+Project: /Volumes/DataSSD/HomeWork/TOOLS/ScriptRunner
+Format:  text
+Detected: cpp swift bash
+
+──────── bash ────────
+UBS module: Bash (contract v2) — /Volumes/DataSSD/HomeWork/TOOLS/ScriptRunner
+Files scanned: 1
+
+Summary Statistics:
+Files scanned: 1
+Critical issues: 0
+Warning issues: 0
+Info items: 0
+Report generated: 2026-09-23T01:37:38Z
+1. BASH SYNTAX & ARITHMETIC GOTCHAS
+good: clean
+2. CONTROL FLOW & EXIT CODES
+good: clean
+3. SECURITY & DANGEROUS COMMANDS
+good: clean
+4. DEFENSIVE PROGRAMMING & ROBUSTNESS
+good: clean
+5. ENVIRONMENT & LOCALE HYGIENE
+good: clean
+6. SHELLCHECK ANALYSIS
+good: clean
+
+──────── swift ────────
+UBS module: swift (contract v2) — /Volumes/DataSSD/HomeWork/TOOLS/ScriptRunner
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+1. OPTIONALS / FORCE OPERATIONS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+▓▓▓ Detects: force unwrap (!), try!, as!, IUO declarations, URL(string:)!
+Avoid crashes by binding optionals and using safe casts/errors.
+
+• Force unwrap (!) occurrences
+ ℹ Info (11 found)
+ Some force unwraps present
+
+• try! and as! occurrences
+ ⚠ Warning (4 found)
+ try! used
+ /Volumes/DataSSD/HomeWork/TOOLS/ScriptRunner/Tests/ScriptTests.swift:21 [rule:swift.optionals.try-bang] (https://github.com/hungcuong9125/script-runner/blob/bfb7567207087d62a2785c41e78d490c6d316a9f/Tests/ScriptTests.swift#L21)
+     let data = try! JSONEncoder().encode([script])
+ /Volumes/DataSSD/HomeWork/TOOLS/ScriptRunner/Tests/ScriptTests.swift:22 [rule:swift.optionals.try-bang] (https://github.com/hungcuong9125/script-runner/blob/bfb7567207087d62a2785c41e78d490c6d316a9f/Tests/ScriptTests.swift#L22)
+     let decoded = try! JSONDecoder().decode([Script].self, from: data)
+ /Volumes/DataSSD/HomeWork/TOOLS/ScriptRunner/Tests/ScriptTests.swift:71 [rule:swift.optionals.try-bang] (https://github.com/hungcuong9125/script-runner/blob/bfb7567207087d62a2785c41e78d490c6d316a9f/Tests/ScriptTests.swift#L71)
+     let data = try! JSONEncoder().encode([script])
+ /Volumes/DataSSD/HomeWork/TOOLS/ScriptRunner/Tests/ScriptTests.swift:72 [rule:swift.optionals.try-bang] (https://github.com/hungcuong9125/script-runner/blob/bfb7567207087d62a2785c41e78d490c6d316a9f/Tests/ScriptTests.swift#L72)
+     let decoded = try! JSONDecoder().decode([Script].self, from: data)
+ ✓ OK No as!
+
+• Implicitly unwrapped optionals (T!)
+ ✓ OK No IUO types
+
+• URL(string:) force unwrap (URL(...)!)
+ ✓ OK No URL(string:) force unwraps detected
+
+• Swift guard let validation
+ ⚠ Warning (1 found)
+ Swift guard let else-block may continue
+ Examples:
+ /Volumes/DataSSD/HomeWork/TOOLS/ScriptRunner/Tests/TestSupport.swift:32:57 [rule:swift.narrowing.negative_nil_guard] → value! used after == nil guard without exit (https://github.com/hungcuong9125/script-runner/blob/bfb7567207087d62a2785c41e78d490c6d316a9f/Tests/TestSupport.swift#L32)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+2. CONCURRENCY / TASK
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+▓▓▓ Detects: Task launches, detached tasks, unsafe continuations, Sendable footguns
+Structured concurrency avoids leaks and deadlocks.
+ ℹ Info (0 found)
+ Task usages
+ ℹ Info (11 found)
+ Possible un-awaited async paths
+
+• @unchecked Sendable / nonisolated(unsafe)
+ ✓ OK No @unchecked Sendable / nonisolated(unsafe) detected
+
+• Async concurrency coverage (ast-grep)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+3. CLOSURES / CAPTURE LISTS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+▓▓▓ Detects: strong self in long-lived closures, unowned self hazards
+Use [weak self] where closures outlive self; prefer guard let self.
+
+• Long-lived closures without [weak self] (heuristic)
+ ✓ OK No obvious long-lived closure sites lacking [weak self] by heuristic
+
+• [unowned self] captures
+ ✓ OK No [unowned self] captures detected
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+4. URLSESSION / NETWORKING
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+▓▓▓ Detects: URLSession tasks, http literals, Data(contentsOf:), insecure trust handlers, manual URL queries
+Networking bugs cause hangs, security issues, and battery drain.
+
+• URLSession task creation sites (review resume/cancel)
+ ✓ OK No URLSession task creation detected
+
+• URLSession task correlation (resume/cancel) [AST-guided]
+
+• http:// literals
+ ✓ OK No http:// literals
+
+• Blocking Data(contentsOf:)
+ ⚠ Warning (1 found)
+ Data(contentsOf:) usage may block
+ /Volumes/DataSSD/HomeWork/TOOLS/ScriptRunner/ScriptRunner/Views/MainWindowView.swift:1994 [rule:swift.networking.data-contents] (https://github.com/hungcuong9125/script-runner/blob/bfb7567207087d62a2785c41e78d490c6d316a9f/ScriptRunner/Views/MainWindowView.swift#L1994)
+                 let data = try Data(contentsOf: url)
+
+• Manual query string building (prefer URLComponents)
+ ✓ OK No obvious manual query URLs detected
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+5. ERROR HANDLING
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+▓▓▓ Detects: empty catches, try? discards, fatalError misuse
+Handle errors or propagate with throws.
+
+• Empty catch blocks
+ ✓ OK No empty catch blocks
+
+• try? discarding errors
+ ✓ OK try? usage not excessive by heuristic
+
+• fatalError/preconditionFailure presence
+ ⚠ Warning (1 found)
+ Crash sites
+ /Volumes/DataSSD/HomeWork/TOOLS/ScriptRunner/Tests/ScheduleTests.swift:29 [rule:swift.errors.crash-sites] (https://github.com/hungcuong9125/script-runner/blob/bfb7567207087d62a2785c41e78d490c6d316a9f/Tests/ScheduleTests.swift#L29)
+         fatalError("Invalid fixture date \(year)-\(month)-\(day)")
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+6. SECURITY
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+▓▓▓ Detects: trust-all URLSession delegate, hardcoded secrets, request path traversal, request-derived open redirects, request-derived response header injection, request-derived outbound URL/SSRF, insecure unarchiving, unsafe archive extraction, Process misuse
+Security bugs expose users and violate policies.
+
+• Trust-all server trust delegates
+ ✓ OK No obvious trust-all delegate patterns
+
+• Hardcoded secrets
+ ✓ OK No obvious hardcoded secrets
+
+• Insecure unarchiving (NSKeyedUnarchiver)
+ ✓ OK No obvious insecure unarchiving
+
+• Archive extraction path traversal
+ ✓ OK No unvalidated archive extraction path construction detected
+
+• Request-derived filesystem paths
+ ✓ OK No request-derived file path sinks detected
+
+• Request-derived open redirects
+ ✓ OK No request-derived redirect sinks detected
+
+• Request-derived response headers
+ ✓ OK No request-derived response header sinks detected
+
+• Request-derived outbound HTTP URLs
+ ✓ OK No request-derived outbound HTTP URL sinks detected
+
+• Process/posix shell usage
+ 🔥 CRITICAL (2 found)
+ Shell-backed Process/system execution
+ Avoid /bin/sh -c, system(), and popen(); use a fixed executableURL plus an argument array. Process process uses shell -c.
+ ℹ Info (16 found)
+ Other Process/posix invocations present - validate fixed executables and arguments
+ /Volumes/DataSSD/HomeWork/TOOLS/ScriptRunner/ScriptRunner/Views/MainWindowView.swift:146 [rule:swift.security.process-other] (https://github.com/hungcuong9125/script-runner/blob/bfb7567207087d62a2785c41e78d490c6d316a9f/ScriptRunner/Views/MainWindowView.swift#L146)
+                     .font(.system(size: 13, weight: .medium))
+ /Volumes/DataSSD/HomeWork/TOOLS/ScriptRunner/ScriptRunner/Views/MainWindowView.swift:148 [rule:swift.security.process-other] (https://github.com/hungcuong9125/script-runner/blob/bfb7567207087d62a2785c41e78d490c6d316a9f/ScriptRunner/Views/MainWindowView.swift#L148)
+                     .font(.system(size: 13, weight: .medium))
+ /Volumes/DataSSD/HomeWork/TOOLS/ScriptRunner/ScriptRunner/Views/MainWindowView.swift:453 [rule:swift.security.process-other] (https://github.com/hungcuong9125/script-runner/blob/bfb7567207087d62a2785c41e78d490c6d316a9f/ScriptRunner/Views/MainWindowView.swift#L453)
+                 .font(.system(size: 48))
+ /Volumes/DataSSD/HomeWork/TOOLS/ScriptRunner/ScriptRunner/Views/MainWindowView.swift:557 [rule:swift.security.process-other] (https://github.com/hungcuong9125/script-runner/blob/bfb7567207087d62a2785c41e78d490c6d316a9f/ScriptRunner/Views/MainWindowView.swift#L557)
+                     .font(.system(size: 48))
+ /Volumes/DataSSD/HomeWork/TOOLS/ScriptRunner/ScriptRunner/Views/MainWindowView.swift:811 [rule:swift.security.process-other] (https://github.com/hungcuong9125/script-runner/blob/bfb7567207087d62a2785c41e78d490c6d316a9f/ScriptRunner/Views/MainWindowView.swift#L811)
+                             .font(.system(.body, design: .monospaced))
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+7. CRYPTO / HASHING
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+▓▓▓ Detects: weak algorithms via CommonCrypto & CryptoKit Insecure.*, ECB mode flags, security-sensitive non-crypto randomness
+Prefer SHA-256/512 and authenticated encryption.
+
+• CommonCrypto MD5/SHA1
+ ✓ OK No CommonCrypto MD5/SHA1
+
+• CryptoKit Insecure.*
+ ✓ OK No CryptoKit Insecure algorithms
+
+• ECB mode flags (CommonCrypto)
+ ✓ OK No ECB mode flags
+
+• Security-sensitive non-crypto randomness
+ 🔥 CRITICAL (1 found)
+ Security token generated with non-cryptographic randomness
+ Use SecRandomCopyBytes, CryptoKit SymmetricKey/Nonce generation, or a cryptographic helper for tokens, sessions, CSRF nonces, OTPs, salts, API keys, and secrets
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+8. FILES & I/O
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+▓▓▓ Detects: FileHandle leaks, blocking reads, path string concat
+Use URL and ensure closing handles.
+
+• FileHandle open without close in file
+ ✓ OK No FileHandle close imbalance by heuristic
+
+• String(contentsOf:) usage
+ ✓ OK No String(contentsOf:)
+
+• Path string concatenation
+ ✓ OK No significant string path concatenation
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+9. THREADING / MAIN
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+▓▓▓ Detects: sleeps/semaphores on main, missing MainActor hints
+UI work must happen on the main actor.
+
+• UI frameworks used but no @MainActor annotations found (heuristic)
+ ✓ OK MainActor annotation presence not obviously missing
+
+• sleep/usleep on main queue
+ ✓ OK No sleep/usleep on main queue
+
+• DispatchQueue.main.sync usage
+ ✓ OK No DispatchQueue.main.sync
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+10. PERFORMANCE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+▓▓▓ Detects: String += in loops, regex compile in loops, formatter churn
+Avoid obvious performance anti-patterns.
+
+• String concatenation in loops (heuristic)
+ ✓ OK No obvious string += loop patterns
+
+• NSRegularExpression init near loops (heuristic)
+ ✓ OK No NSRegularExpression-in-loop patterns
+
+• DateFormatter/JSONDecoder churn
+ ✓ OK No excessive formatter/decoder churn by heuristic
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+11. DEBUG / PRODUCTION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+▓▓▓ Detects: print/NSLog, debug flags, assertions
+Ensure debug artifacts are stripped from release.
+
+• print/NSLog occurrences
+ ⚠ Warning (78 found)
+ Many print/NSLog calls
+
+• #if DEBUG blocks
+ ℹ Info (2 found)
+ #if DEBUG present
+
+• assert(false) or assertionFailure()
+ ✓ OK No always-failing assertions detected
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+12. REGEX
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+▓▓▓ Detects: nested quantifiers (ReDoS), untrusted predicate formats
+Regex bugs cause performance issues.
+
+• Nested quantifiers (potential catastrophic backtracking)
+ ✓ OK No obvious nested-quantifier patterns
+
+• NSPredicate(format:) usage
+ ✓ OK No NSPredicate(format:) usage detected
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+13. SWIFTUI / COMBINE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+▓▓▓ Detects: sink without store, .onReceive patterns, subscription lifetimes
+State management must retain subscriptions and avoid cycles.
+
+• Combine .sink without obvious .store(in:) nearby (heuristic)
+ ✓ OK No obvious unstored sink calls
+
+• SwiftUI onReceive usage
+ ℹ Info (1 found)
+ SwiftUI .onReceive present
+ /Volumes/DataSSD/HomeWork/TOOLS/ScriptRunner/ScriptRunner/Views/MainWindowView.swift:56 [rule:swift.swiftui.onreceive] (https://github.com/hungcuong9125/script-runner/blob/bfb7567207087d62a2785c41e78d490c6d316a9f/ScriptRunner/Views/MainWindowView.swift#L56)
+         .onReceive(NotificationCenter.default.publisher(for: .navigateToAction)) { notification in
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+14. MEMORY / RETAIN
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+▓▓▓ Detects: retain cycles via Timer/Notification/closures, resource teardown
+Break cycles with weak references or invalidation.
+
+• Timer scheduled (review invalidation & capture lists)
+ ✓ OK No Timer.scheduledTimer usage
+
+• NotificationCenter block-based observers
+ ✓ OK No block-based NotificationCenter observers
+
+• CADisplayLink created (ensure invalidate)
+ ✓ OK No CADisplayLink usage detected
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+15. CODE QUALITY MARKERS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+▓▓▓ Detects: TODO, FIXME, HACK, XXX
+Technical debt markers indicate work remaining.
+ ℹ Info (1 found)
+ Minimal technical debt
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+16. RESOURCE LIFECYCLE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+▓▓▓ Detects: Timer/URLSessionTask/Notification tokens/FileHandle/Combine/DispatchSource/CADisplayLink/KVO cleanups
+Unreleased resources leak memory, file descriptors, or tasks.
+
+• Resource lifecycle correlation (Swift)
+ ✓ OK All tracked resource acquisitions show matching cleanup or usage
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+17. INFO.PLIST / ATS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+▓▓▓ Detects: NSAppTransportSecurity exceptions, arbitrary loads
+ATS exceptions require justification; avoid blanket disables.
+
+• Info.plist ATS precise parsing
+ ✓ OK No problematic ATS settings found via plist parsing
+
+• ATS allows arbitrary loads (regex heuristic)
+ ✓ OK No obvious ATS arbitrary-loads strings
+
+• NSAllowsArbitraryLoadsInWebContent
+ ✓ OK No NSAllowsArbitraryLoadsInWebContent=true found
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+18. DEPRECATED APIs
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+▓▓▓ Detects: UIWebView/NSURLConnection, deprecated status bar APIs, keyWindow
+Remove deprecated APIs before submission.
+
+• UIWebView/NSURLConnection
+ ✓ OK No UIWebView/NSURLConnection detected
+
+• Deprecated status bar APIs / keyWindow
+ ✓ OK No obvious deprecated status bar/keyWindow usage
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+19. BUILD / SIGNING
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+▓▓▓ Detects: entitlements anomalies, debug signing in release
+Ensure secure build settings.
+
+• Entitlements parsing (.entitlements)
+ ✓ OK No suspicious entitlements detected (heuristic set)
+
+• Debug signing identifiers in Release configs (heuristic)
+ ✓ OK No obvious debug signing strings
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+20. PACKAGING / SPM
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+▓▓▓ Detects: unpinned SPM deps, branch deps, local paths, unsafeFlags
+Pin dependencies for reproducibility.
+
+• Package.swift branch/revision/unsafeFlags
+ ℹ Info (0 found)
+ Package.swift not found in selected files
+ Skipping SPM checks
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+21. UI/UX SAFETY
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+▓▓▓ Detects: IUO IBOutlets, large storyboards
+Prefer safe IBOutlets and modular storyboards.
+
+• IBOutlet IUO (T!)
+ ✓ OK No IUO IBOutlets detected
+
+• Many storyboards (heuristic)
+ ✓ OK Storyboard count not high
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+22. TESTS / HYGIENE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+▓▓▓ Detects: XCTFail placeholders, sleeps in tests
+Stable tests avoid sleeps and assert properly.
+
+• XCTFail("TODO")
+ ✓ OK No placeholder XCTFail("TODO")
+
+• sleep/usleep in tests
+ ✓ OK No sleep/usleep patterns in tests by heuristic
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+23. LOCALIZATION / INTERNATIONALIZATION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+▓▓▓ Detects: user-facing strings without NSLocalizedString, locale-sensitive formatting risks
+Localize strings and use locale-aware formatters.
+
+• Hard-coded user-facing strings (heuristic)
+ ℹ Info (51 found)
+ Possible user-facing strings without localization
+
+• String(format:) without explicit locale (heuristic)
+ ℹ Info (3 found)
+ String(format:) without explicit locale
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+AST-GREP RULE PACK FINDINGS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+• ast-grep rule-pack summary
+ ⚠ Warning (1 found)
+ swift.exit-call: Direct exit() bypasses application lifecycle teardown; avoid in app frameworks.
+ /Volumes/DataSSD/HomeWork/TOOLS/ScriptRunner/Tests/main.swift:18 [rule:swift.exit-call] (https://github.com/hungcuong9125/script-runner/blob/bfb7567207087d62a2785c41e78d490c6d316a9f/Tests/main.swift#L18)
+     exit(1)
+ ⚠ Warning (1 found)
+ swift.fatal-error: fatalError unconditionally terminates the process; use proper error throwing or recovery in production.
+ /Volumes/DataSSD/HomeWork/TOOLS/ScriptRunner/Tests/ScheduleTests.swift:29 [rule:swift.fatal-error] (https://github.com/hungcuong9125/script-runner/blob/bfb7567207087d62a2785c41e78d490c6d316a9f/Tests/ScheduleTests.swift#L29)
+         fatalError("Invalid fixture date \(year)-\(month)-\(day)")
+ ⚠ Warning (4 found)
+ swift.force-try: Force try (try!) causes an unrecoverable runtime crash on error; handle errors with do-catch or try?.
+ /Volumes/DataSSD/HomeWork/TOOLS/ScriptRunner/Tests/ScriptTests.swift:21 [rule:swift.force-try] (https://github.com/hungcuong9125/script-runner/blob/bfb7567207087d62a2785c41e78d490c6d316a9f/Tests/ScriptTests.swift#L21)
+     let data = try! JSONEncoder().encode([script])
+ /Volumes/DataSSD/HomeWork/TOOLS/ScriptRunner/Tests/ScriptTests.swift:22 [rule:swift.force-try] (https://github.com/hungcuong9125/script-runner/blob/bfb7567207087d62a2785c41e78d490c6d316a9f/Tests/ScriptTests.swift#L22)
+     let decoded = try! JSONDecoder().decode([Script].self, from: data)
+ /Volumes/DataSSD/HomeWork/TOOLS/ScriptRunner/Tests/ScriptTests.swift:71 [rule:swift.force-try] (https://github.com/hungcuong9125/script-runner/blob/bfb7567207087d62a2785c41e78d490c6d316a9f/Tests/ScriptTests.swift#L71)
+     let data = try! JSONEncoder().encode([script])
+ ℹ Info (78 found)
+ swift.print-call: print() left in production code; prefer unified logging (Logger / OSLog).
+ /Volumes/DataSSD/HomeWork/TOOLS/ScriptRunner/Tests/main.swift:6 [rule:swift.print-call] (https://github.com/hungcuong9125/script-runner/blob/bfb7567207087d62a2785c41e78d490c6d316a9f/Tests/main.swift#L6)
+ print("\n=== ScriptRunner Unit Tests ===\n")
+ /Volumes/DataSSD/HomeWork/TOOLS/ScriptRunner/Tests/main.swift:12 [rule:swift.print-call] (https://github.com/hungcuong9125/script-runner/blob/bfb7567207087d62a2785c41e78d490c6d316a9f/Tests/main.swift#L12)
+ print("")
+ /Volumes/DataSSD/HomeWork/TOOLS/ScriptRunner/Tests/main.swift:15 [rule:swift.print-call] (https://github.com/hungcuong9125/script-runner/blob/bfb7567207087d62a2785c41e78d490c6d316a9f/Tests/main.swift#L15)
+ print("\n=== Results: \(passed) passed, \(failed) failed ===\n")
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+OPTIONAL ANALYZERS (if installed)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+• SwiftLint
+ ℹ SwiftLint not installed
+
+• SwiftFormat (lint mode)
+ ℹ SwiftFormat not installed
+
+• Periphery (dead code)
+ ℹ Periphery not installed
+
+• xcodebuild analyze (Clang static analyzer)
+ ⚠ Analyzer: 0 warnings, 1 errors
+
+═══════════════════════════════════════════════════════════════════════════
+ 🎯 SCAN COMPLETE 🎯 
+═══════════════════════════════════════════════════════════════════════════
+
+Summary Statistics:
+  Files scanned:          31
+  Critical issues:  3
+  Warning issues:   91
+  Info items:       174
+
+Priority Actions:
+  🔥 FIX CRITICAL ISSUES IMMEDIATELY
+  These cause crashes, security vulnerabilities, or deadlocks
+  ⚠ Review and fix WARNING items
+  These cause bugs, performance issues, or maintenance problems
+  ℹ Consider INFO suggestions
+  Code quality improvements and best practices
+
+──────── cpp ────────
+UBS module: cpp (contract v2) — /Volumes/DataSSD/HomeWork/TOOLS/ScriptRunner
+Files scanned: 3
+
+7. UNDEFINED BEHAVIOR RISK ZONE
+[warning] Headers missing guard/#pragma once (heuristic) — /Volumes/DataSSD/HomeWork/TOOLS/ScriptRunner/Build/Build/Intermediates.noindex/ScriptRunner.build/Debug/ScriptRunner.build/DerivedSources/GeneratedAssetSymbols.h (1 found) — cpp.detector.header-guards
+    Headers missing guard/#pragma once (heuristic) — /Volumes/DataSSD/HomeWork/TOOLS/ScriptRunner/Build/Build/Intermediates.noindex/ScriptRunner.build/Debug/ScriptRunner.build/DerivedS
+
+8. HEADER & INCLUDE HYGIENE
+[info] Prefer <cstdio>/<cstdlib>/<cstring>/<cmath> — #include <stdlib.h> (4 found) — cpp.headers.c-std-headers
+    /Volumes/DataSSD/HomeWork/TOOLS/ScriptRunner/Build/Build/Intermediates.noindex/ScriptRunner.build/Debug/ScriptRunner.build/DerivedSources/ScriptRunner-Swift.h:34 [rule:cpp.headers.c-std-headers] Prefer <cstdio>/<cstdlib>/<cstring>/<cmath> — #include <stdlib.h> (https://github.com/hungcuong9125/script-runner/blob/bfb7567207087d62a2785c41e78d490c6d316a9f/Build/Build/Intermediates.noindex/ScriptRunner.build/Debug/ScriptRunner.build/DerivedSources/ScriptRunner-Swift.h#L34)
+    /Volumes/DataSSD/HomeWork/TOOLS/ScriptRunner/Build/Build/Intermediates.noindex/ScriptRunner.build/Debug/ScriptRunner.build/DerivedSources/ScriptRunner-Swift.h:41 [rule:cpp.headers.c-std-headers] Prefer <cstdio>/<cstdlib>/<cstring>/<cmath> — #include <string.h> (https://github.com/hungcuong9125/script-runner/blob/bfb7567207087d62a2785c41e78d490c6d316a9f/Build/Build/Intermediates.noindex/ScriptRunner.build/Debug/ScriptRunner.build/DerivedSources/ScriptRunner-Swift.h#L41)
+    /Volumes/DataSSD/HomeWork/TOOLS/ScriptRunner/Build/Build/Intermediates.noindex/ScriptRunner.build/Debug/ScriptRunner.build/Objects-normal/arm64/ScriptRunner-Swift.h:32 [rule:cpp.headers.c-std-headers] Prefer <cstdio>/<cstdlib>/<cstring>/<cmath> — #include <stdlib.h> (https://github.com/hungcuong9125/script-runner/blob/bfb7567207087d62a2785c41e78d490c6d316a9f/Build/Build/Intermediates.noindex/ScriptRunner.build/Debug/ScriptRunner.build/Objects-normal/arm64/ScriptRunner-Swift.h#L32)
+    /Volumes/DataSSD/HomeWork/TOOLS/ScriptRunner/Build/Build/Intermediates.noindex/ScriptRunner.build/Debug/ScriptRunner.build/Objects-normal/arm64/ScriptRunner-Swift.h:39 [rule:cpp.headers.c-std-headers] Prefer <cstdio>/<cstdlib>/<cstring>/<cmath> — #include <string.h> (https://github.com/hungcuong9125/script-runner/blob/bfb7567207087d62a2785c41e78d490c6d316a9f/Build/Build/Intermediates.noindex/ScriptRunner.build/Debug/ScriptRunner.build/Objects-normal/arm64/ScriptRunner-Swift.h#L39)
+good: No throws in destructors
+good: No std::async usage detected
+good: All tracked resource acquisitions have matching cleanups
+Critical issues: 0
+Warning issues: 1
+Info items: 4
+Report generated: 2026-09-23T01:37:38Z
+1. MEMORY & RAII
+2. EXCEPTIONS & ERROR HANDLING
+3. CONCURRENCY & ATOMICS
+4. MODERNIZATION (C++20+)
+5. POINTER & LIFETIME HAZARDS
+6. NUMERIC & ARITHMETIC PITFALLS
+7. UNDEFINED BEHAVIOR RISK ZONE
+9. STL & ALGORITHMS
+10. STRING & I/O SAFETY
+11. MACROS & PREPROCESSOR TRAPS
+12. CMAKE & BUILD HYGIENE
+13. CODE QUALITY MARKERS
+14. PERFORMANCE & ALLOCATION PRESSURE
+15. TEST/DEBUG LEFTOVERS
+
+Summary Statistics:
+Files scanned: 3
+Critical issues: 0
+Warning issues: 1
+Info items: 4
+
+──────── Combined Summary ────────
+Files: 35
+Critical: 3
+Warning: 92
+Info: 178
