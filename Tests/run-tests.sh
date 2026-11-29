@@ -30,6 +30,7 @@ TESTS=(
   "$ROOT/Tests/LogStoreTests.swift"
   "$ROOT/Tests/ScheduleTests.swift"
   "$ROOT/Tests/AppearanceTests.swift"
+  "$ROOT/Tests/LifecycleTests.swift"
 )
 
 echo "Compiling test binary…"

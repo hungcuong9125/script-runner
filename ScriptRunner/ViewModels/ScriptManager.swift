@@ -150,6 +150,12 @@ class ScriptManager: ObservableObject {
             scripts[index] = updated
             let newPath = logFilePath(for: updated)
             if oldPath != newPath {
+                // Move the current log first — for names the sanitizer collapses,
+                // the legacy schemes can't find it.
+                let fm = FileManager.default
+                if !fm.fileExists(atPath: newPath), fm.fileExists(atPath: oldPath) {
+                    try? fm.moveItem(atPath: oldPath, toPath: newPath)
+                }
                 migrateLogIfNeeded(script: oldScript, newPath: newPath)
                 logs[script.id] = LogStore(logFilePath: newPath)
             }
@@ -160,6 +166,9 @@ class ScriptManager: ObservableObject {
     func deleteScript(_ script: Script) {
         stopScript(script)
         handles.removeValue(forKey: script.id)
+        killHandles.removeValue(forKey: script.id)
+        pendingRestartIds.remove(script.id)
+        manuallyStoppedIds.remove(script.id)
         scripts.removeAll { $0.id == script.id }
         statuses.removeValue(forKey: script.id)
         logs.removeValue(forKey: script.id)
@@ -224,13 +233,12 @@ class ScriptManager: ObservableObject {
                     guard let self = self,
                           self.scripts.contains(where: { $0.id == scriptId }),
                           let logStore = logStore else { return }
-                    if let currentHandle = self.handles[scriptId],
-                       currentHandle.instanceId == handleInstanceId {
-                        self.handles.removeValue(forKey: scriptId)
-                        self.handleProcessExit(scriptId: scriptId, exitCode: exitCode, logStore: logStore)
-                    } else if self.statuses[scriptId] == .running {
-                        self.handleProcessExit(scriptId: scriptId, exitCode: exitCode, logStore: logStore)
-                    }
+                    // Only the current instance's exit counts: a stale process dying
+                    // after a newer start must not overwrite the new run's status.
+                    guard let currentHandle = self.handles[scriptId],
+                          currentHandle.instanceId == handleInstanceId else { return }
+                    self.handles.removeValue(forKey: scriptId)
+                    self.handleProcessExit(scriptId: scriptId, exitCode: exitCode, logStore: logStore)
                 }
             )
 
@@ -287,6 +295,10 @@ class ScriptManager: ObservableObject {
         logStore.append("Command: \(script.killCommand)")
 
         if let handle = handles[script.id] {
+            if handle.isRunning {
+                // Deliberate kill — otherwise the SIGKILL reads as a crash below.
+                manuallyStoppedIds.insert(script.id)
+            }
             handle.forceTerminate()
         }
 
@@ -372,6 +384,18 @@ class ScriptManager: ObservableObject {
     }
 
     private func handleProcessExit(scriptId: UUID, exitCode: Int32, logStore: LogStore) {
+        // A pending restart outranks the manual-stop marker: restartScript stops
+        // the process through stopScript, which marks it manually stopped.
+        if pendingRestartIds.remove(scriptId) != nil {
+            manuallyStoppedIds.remove(scriptId)
+            statuses[scriptId] = .stopped
+            logStore.append("Process stopped for restart")
+            if let script = scripts.first(where: { $0.id == scriptId }) {
+                startScript(script)
+            }
+            return
+        }
+
         if manuallyStoppedIds.remove(scriptId) != nil {
             statuses[scriptId] = .stopped
             logStore.append("Process stopped by user")
@@ -388,15 +412,13 @@ class ScriptManager: ObservableObject {
                 sendCrashNotification(script: script, exitCode: exitCode)
             }
         }
-
-        if pendingRestartIds.remove(scriptId) != nil,
-           let script = scripts.first(where: { $0.id == scriptId }) {
-            startScript(script)
-        }
     }
 
     func terminateAllScriptsForAppExit() {
         let group = DispatchGroup()
+        // Snapshot up front: the background workers below must not touch the
+        // handles dictionary while the main thread still owns it.
+        let handlesSnapshot = handles
 
         for script in scripts {
             guard statuses[script.id] == .running else { continue }
@@ -407,7 +429,7 @@ class ScriptManager: ObservableObject {
                 let scriptId = script.id
                 let killCmd = script.killCommand
                 let scriptName = script.name
-                DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                DispatchQueue.global(qos: .userInitiated).async {
                     defer { group.leave() }
 
                     let process = Process()
@@ -431,20 +453,18 @@ class ScriptManager: ObservableObject {
                             process.waitUntilExit()
                         }
 
-                        guard let self = self else { return }
-                        if let handle = self.handles[scriptId] {
+                        if let handle = handlesSnapshot[scriptId] {
                             handle.forceTerminate()
                         }
                     } catch {
                         print("Failed to run kill command for script \(scriptName) on exit: \(error)")
-                        guard let self = self else { return }
-                        if let handle = self.handles[scriptId] {
+                        if let handle = handlesSnapshot[scriptId] {
                             handle.forceTerminate()
                         }
                     }
                 }
             } else {
-                if let handle = handles[script.id] {
+                if let handle = handlesSnapshot[script.id] {
                     handle.forceTerminate()
                 }
             }

@@ -15,6 +15,9 @@ runScheduleTests()
 print("")
 runAppearanceTests()
 
+print("")
+runLifecycleTests()
+
 print("\n=== Results: \(passed) passed, \(failed) failed ===\n")
 
 if failed > 0 {

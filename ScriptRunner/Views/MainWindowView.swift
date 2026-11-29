@@ -49,7 +49,29 @@ struct MainWindowView: View {
             tabContent
         }
         .frame(minWidth: 1000, minHeight: 650)
-
+        .background {
+            // Hidden buttons give the main window the shortcuts Settings advertises;
+            // the menu bar popup carries its own copies.
+            Group {
+                Button(action: { WindowManager.shared.closeMainWindow() }) { EmptyView() }
+                    .keyboardShortcut("w", modifiers: .command)
+                Button(action: { NSApplication.shared.terminate(nil) }) { EmptyView() }
+                    .keyboardShortcut("q", modifiers: .command)
+                Button(action: { selectedTab = .settings }) { EmptyView() }
+                    .keyboardShortcut(",", modifiers: .command)
+                Button(action: {
+                    selectedTab = .scripts
+                    isAddingScript = true
+                }) { EmptyView() }
+                    .keyboardShortcut("n", modifiers: .command)
+                Button(action: { scriptManager.startAllScripts() }) { EmptyView() }
+                    .keyboardShortcut("r", modifiers: [.command, .shift])
+                Button(action: { scriptManager.stopAllScripts() }) { EmptyView() }
+                    .keyboardShortcut(".", modifiers: .command)
+            }
+            .opacity(0)
+            .allowsHitTesting(false)
+        }
         .onAppear {
             handleInitialAction()
         }

@@ -156,7 +156,11 @@ final class ShellExecutor: CommandExecutor {
 
         outputPipe.fileHandleForReading.readabilityHandler = { handle in
             let data = handle.availableData
-            guard !data.isEmpty else { return }
+            if data.isEmpty {
+                // EOF: every writer is gone, nothing more can arrive.
+                handle.readabilityHandler = nil
+                return
+            }
             stdoutLock.lock()
             pendingStdout.append(data)
             if let output = String(data: pendingStdout, encoding: .utf8) {
@@ -170,7 +174,10 @@ final class ShellExecutor: CommandExecutor {
 
         errorPipe.fileHandleForReading.readabilityHandler = { handle in
             let data = handle.availableData
-            guard !data.isEmpty else { return }
+            if data.isEmpty {
+                handle.readabilityHandler = nil
+                return
+            }
             stderrLock.lock()
             pendingStderr.append(data)
             if let output = String(data: pendingStderr, encoding: .utf8) {
@@ -183,8 +190,9 @@ final class ShellExecutor: CommandExecutor {
         }
 
         process.terminationHandler = { proc in
-            outputPipe.fileHandleForReading.readabilityHandler = nil
-            errorPipe.fileHandleForReading.readabilityHandler = nil
+            // Keep the readability handlers alive past termination: output written
+            // just before exit is still in flight, and clearing them here drops it.
+            // They retire themselves at EOF.
 
             stdoutLock.lock()
             let remainingStdout = pendingStdout
@@ -206,7 +214,10 @@ final class ShellExecutor: CommandExecutor {
 
             DispatchQueue.main.async {
                 let status = proc.terminationStatus
-                if status == 15 || status == 0 {
+                // An uncaught SIGTERM means the stop reached the process: clean.
+                // Literal exit codes pass through unchanged — `exit 15` is a crash,
+                // not a signal.
+                if proc.terminationReason == .uncaughtSignal, status == SIGTERM {
                     terminationHandler(0)
                 } else {
                     terminationHandler(status)
@@ -259,8 +270,16 @@ final class ProcessHandle: ExecutorHandle {
     func terminate() {
         guard process.isRunning else { return }
         terminationWorkItem?.cancel()
-        sendSignal(SIGTERM)
         let processId = process.processIdentifier
+        // Signal the whole process group, not just the shell: zsh defers traps
+        // while a foreground command runs, so signaling only the shell leaves the
+        // real process untouched until the SIGKILL escalation below.
+        let pgid = getpgid(processId)
+        if pgid > 0 {
+            kill(-pgid, SIGTERM)
+        } else {
+            kill(processId, SIGTERM)
+        }
         let workItem = DispatchWorkItem { [process] in
             guard process.isRunning else { return }
             let pgid = getpgid(processId)
